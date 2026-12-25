@@ -1,0 +1,2577 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GTA Pugs 3D - Final Campaign & Free Roam (36 Missioni)</title>
+    <style>
+        /* Reset e prevenzione zoom/scroll accidentale su iPhone SE 2020 Safari */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #141a21;
+            font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #f5f6fa;
+        }
+
+        #game-shell {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: linear-gradient(180deg, #1b2836 0%, #5c3a24 55%, #12161b 100%);
+        }
+
+        #three-container {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            touch-action: none;
+        }
+
+        #fallback-canvas {
+            position: absolute;
+            inset: 0;
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: #151c24;
+            touch-action: none;
+            z-index: 2;
+        }
+
+        /* Tag 3D proiettati sullo schermo (toggleabili con TAG) */
+        #labels-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            overflow: hidden;
+        }
+
+        .world-tag {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            font-size: 8px;
+            font-weight: 900;
+            letter-spacing: 0.35px;
+            padding: 2px 5px;
+            border-radius: 4px;
+            background: rgba(0, 0, 0, 0.86);
+            color: #fff;
+            border: 1px solid rgba(241, 196, 15, 0.65);
+            white-space: nowrap;
+            pointer-events: none;
+            text-shadow: 0 1px 1px #000;
+        }
+
+        .world-tag.guio { color: #ffffff; border-color: #ffffff; }
+        .world-tag.crew { color: #f5b041; border-color: #f39c12; }
+        .world-tag.arthur { color: #d7bde2; background: rgba(65, 25, 85, 0.92); border-color: #af7ac5; }
+        .world-tag.npc { color: #f9e79f; background: rgba(38, 50, 64, 0.92); border-color: #f1c40f; }
+        .world-tag.cinese { color: #f9e79f; background: rgba(120, 20, 20, 0.92); border-color: #e74c3c; }
+        .world-tag.russa { color: #aed6f1; background: rgba(21, 52, 92, 0.92); border-color: #5dade2; }
+        .world-tag.police { color: #85c1e9; background: rgba(14, 42, 71, 0.94); border-color: #3498db; }
+        .world-tag.swat { color: #fadbd8; background: rgba(44, 24, 16, 0.95); border-color: #e74c3c; }
+        .world-tag.car { color: #f7dc6f; border-color: #f1c40f; }
+        .world-tag.bank { color: #f9e79f; background: rgba(20, 35, 50, 0.92); border-color: #f1c40f; }
+        .world-tag.spot { color: #58d68d; border-color: #2ecc71; }
+        .world-tag.event { color: #ffd166; background: rgba(58, 28, 12, 0.94); border-color: #f39c12; }
+
+        /* Letterbox cinematografico stile GTA San Andreas */
+        #cutscene-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 45;
+            pointer-events: none;
+            display: none;
+        }
+
+        #cutscene-layer.active {
+            display: block;
+            pointer-events: auto;
+        }
+
+        .letterbox-bar {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 15vh;
+            background: #050507;
+            box-shadow: 0 0 24px rgba(0, 0, 0, 0.95);
+            pointer-events: none;
+        }
+
+        .letterbox-bar.top { top: 0; border-bottom: 1px solid rgba(212, 175, 55, 0.35); }
+        .letterbox-bar.bottom { bottom: 0; border-top: 1px solid rgba(212, 175, 55, 0.35); }
+
+        #cutscene-header {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            z-index: 48;
+            pointer-events: auto;
+        }
+
+        #cutscene-badge {
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+            color: #f7dc6f;
+            background: rgba(0, 0, 0, 0.78);
+            border: 1px solid rgba(241, 196, 15, 0.65);
+            padding: 4px 8px;
+            border-radius: 5px;
+            text-transform: uppercase;
+        }
+
+        #btn-skip-cutscene {
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.7px;
+            color: #0b0e12;
+            background: #f1c40f;
+            border: 1.5px solid #000;
+            padding: 5px 12px;
+            border-radius: 999px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        #cutscene-caption-box {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(92vw, 600px);
+            text-align: center;
+            z-index: 48;
+            pointer-events: none;
+        }
+
+        #cutscene-speaker {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+            color: #f1c40f;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+            text-shadow: 0 1px 2px #000;
+        }
+
+        #cutscene-line {
+            font-size: 12.5px;
+            line-height: 1.32;
+            font-weight: 800;
+            color: #fff;
+            text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000;
+        }
+
+        #cutscene-progress-wrap {
+            width: 180px;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.22);
+            margin: 5px auto 0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        #cutscene-progress-fill {
+            width: 0%;
+            height: 100%;
+            background: #f1c40f;
+        }
+
+        /* Card Fine Capitolo / Fine Campagna stile GTA San Andreas */
+        #chapter-card-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 72;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at center, rgba(16, 20, 26, 0.90) 0%, rgba(4, 5, 8, 0.97) 100%);
+            padding: 16px;
+            pointer-events: auto;
+        }
+
+        #chapter-card-layer.open {
+            display: flex;
+        }
+
+        .chapter-card-box {
+            width: min(92vw, 500px);
+            border: 2.5px solid #f1c40f;
+            border-radius: 14px;
+            background: rgba(12, 14, 18, 0.96);
+            padding: 18px 20px;
+            text-align: center;
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .chapter-card-sub {
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 1.5px;
+            color: #aed6f1;
+            text-transform: uppercase;
+        }
+
+        #chapter-card-roman {
+            font-family: "Impact", "Arial Black", sans-serif;
+            font-size: 36px;
+            letter-spacing: 2.5px;
+            color: #f1c40f;
+            line-height: 1.05;
+            text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000;
+        }
+
+        #chapter-card-title {
+            font-size: 13px;
+            font-weight: 900;
+            color: #58d68d;
+        }
+
+        #chapter-card-desc {
+            font-size: 11.5px;
+            line-height: 1.35;
+            color: #ecf0f1;
+        }
+
+        #chapter-card-stats {
+            font-size: 11px;
+            font-weight: 900;
+            color: #f7dc6f;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 8px;
+            padding: 6px 10px;
+        }
+
+        /* HUD stile GTA San Andreas */
+        #hud-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        #hud-layer.cutscene-hide {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #sa-top-right {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 3px;
+            pointer-events: none;
+            z-index: 26;
+        }
+
+        .sa-upper-row { display: flex; align-items: center; gap: 6px; }
+
+        #sa-weapon-box {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #2c3540, #0d1116);
+            border: 2.5px solid #d4af37;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2px;
+        }
+
+        #sa-ammo-text { font-size: 7px; font-weight: 900; color: #f1c40f; letter-spacing: 0.2px; margin-top: 1px; }
+        .sa-vitals-col { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+
+        #sa-clock {
+            font-family: "Impact", "Arial Black", sans-serif;
+            font-size: 13px;
+            letter-spacing: 1px;
+            color: #f5f6fa;
+            text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000;
+            line-height: 1;
+        }
+
+        #money-display {
+            font-family: "Impact", "Arial Black", sans-serif;
+            font-size: 15px;
+            letter-spacing: 0.6px;
+            color: #399e5a;
+            text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000;
+            line-height: 1.05;
+        }
+
+        .sa-bar-wrap { width: 88px; height: 8px; background: #2b0909; border: 1.5px solid #000; overflow: hidden; }
+        .sa-bar-wrap.armor { background: #0a1f33; height: 7px; }
+        #health-bar-fill { width: 100%; height: 100%; background: #b92b27; transition: width 0.12s ease; }
+        #armor-bar-fill { width: 100%; height: 100%; background: #3498db; transition: width 0.12s ease; }
+
+        #wanted-stars {
+            font-size: 13px;
+            letter-spacing: 1px;
+            color: #f1c40f;
+            text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+            line-height: 1;
+        }
+
+        .sa-utility-row { display: flex; align-items: center; gap: 3px; margin-top: 1px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 245px; }
+
+        .hud-mini-btn {
+            font-size: 8.2px;
+            font-weight: 900;
+            letter-spacing: 0.35px;
+            color: #0b0e12;
+            background: #f1c40f;
+            border: 1.5px solid #000;
+            padding: 3px 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            touch-action: manipulation;
+            pointer-events: auto;
+        }
+
+        .hud-mini-btn.alt { background: #2c3e50; color: #f7dc6f; border-color: #f1c40f; }
+        .hud-mini-btn.freeroam-on { background: #2ecc71; color: #05140b; border-color: #000; }
+        .hud-mini-btn.tag-off { background: rgba(20, 24, 30, 0.82); color: #fff; border-color: rgba(241, 196, 15, 0.75); }
+
+        #drive-telemetry {
+            display: none;
+            align-items: center;
+            gap: 5px;
+            background: rgba(12, 10, 9, 0.9);
+            border: 1.5px solid #f1c40f;
+            border-radius: 5px;
+            padding: 2px 6px;
+            font-size: 9px;
+            font-weight: 900;
+            color: #f1c40f;
+            pointer-events: auto;
+        }
+
+        #drive-telemetry.active { display: flex; }
+
+        #btn-steer-mode {
+            background: rgba(255, 255, 255, 0.16);
+            color: #fff;
+            border: 1px solid #f1c40f;
+            border-radius: 4px;
+            padding: 1px 5px;
+            font-size: 8px;
+            font-weight: 900;
+            cursor: pointer;
+            pointer-events: auto;
+            touch-action: manipulation;
+        }
+
+        #btn-steer-mode.stick-on { background: #f1c40f; color: #0b0e12; }
+
+        #radar-box {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 3px;
+            pointer-events: none;
+            z-index: 26;
+        }
+
+        .radar-ring-wrap { position: relative; width: 76px; height: 76px; pointer-events: auto; }
+
+        #radar-canvas {
+            width: 76px;
+            height: 76px;
+            border-radius: 50%;
+            border: 3.5px solid #111;
+            box-shadow: 0 0 0 1.5px #d4af37, 0 3px 10px rgba(0, 0, 0, 0.9);
+            background: #14191f;
+            cursor: pointer;
+            touch-action: manipulation;
+            pointer-events: auto;
+        }
+
+        .radar-north-badge {
+            position: absolute;
+            top: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #111;
+            color: #fff;
+            border: 1px solid #d4af37;
+            border-radius: 50%;
+            width: 14px;
+            height: 14px;
+            font-size: 8px;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .district-tag {
+            font-size: 8px;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            color: #f5b041;
+            background: rgba(12, 10, 9, 0.86);
+            border: 1px solid rgba(243, 156, 18, 0.65);
+            padding: 2px 5px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        #objective-banner {
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            max-width: 44vw;
+            text-align: center;
+            font-size: 10px;
+            font-weight: 900;
+            color: #f7dc6f;
+            background: rgba(10, 9, 8, 0.88);
+            border: 1.5px solid #000;
+            border-bottom: 2.5px solid #f1c40f;
+            padding: 4px 8px;
+            border-radius: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            pointer-events: none;
+            text-shadow: 0 1px 2px #000;
+        }
+
+        #nav-arrow {
+            position: absolute;
+            top: 34px;
+            left: 50%;
+            transform: translateX(-50%) rotate(0deg);
+            font-size: 11px;
+            font-weight: 900;
+            color: #f1c40f;
+            background: rgba(0, 0, 0, 0.78);
+            border: 1px solid #f1c40f;
+            border-radius: 999px;
+            padding: 1px 7px;
+            pointer-events: none;
+            display: none;
+        }
+
+        #nav-arrow.active { display: block; }
+
+        #touch-debug-pill {
+            font-size: 8px;
+            font-weight: 800;
+            color: #d6eaf8;
+            background: rgba(10, 14, 20, 0.82);
+            border: 1px solid rgba(214, 234, 248, 0.35);
+            padding: 1px 5px;
+            border-radius: 4px;
+        }
+
+        #subtitle-box {
+            position: absolute;
+            bottom: 118px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(88vw, 520px);
+            text-align: center;
+            font-size: 11.5px;
+            line-height: 1.3;
+            font-weight: 800;
+            color: #fff;
+            text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+            background: rgba(0, 0, 0, 0.76);
+            padding: 5px 10px;
+            border-radius: 6px;
+            display: none;
+            pointer-events: none;
+        }
+
+        .speaker-guio { color: #5dade2; }
+        .speaker-bricio { color: #f39c12; }
+        .speaker-toto { color: #f1c40f; }
+        .speaker-nino { color: #58d68d; }
+        .speaker-arthur { color: #d7bde2; }
+        .speaker-npc { color: #f9e79f; }
+        .speaker-system { color: #f7dc6f; }
+
+        #foot-controls { position: absolute; inset: 0; pointer-events: none; z-index: 22; }
+        #foot-controls.hidden { display: none; }
+
+        #joystick-zone {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            width: 102px;
+            height: 102px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.09);
+            border: 2px solid rgba(241, 196, 15, 0.45);
+            pointer-events: auto;
+            touch-action: none;
+        }
+
+        #joystick-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 40px;
+            height: 40px;
+            margin-left: -20px;
+            margin-top: -20px;
+            border-radius: 50%;
+            background: rgba(241, 196, 15, 0.94);
+            border: 2px solid #000;
+            pointer-events: none;
+        }
+
+        #action-zone {
+            position: absolute;
+            bottom: 14px;
+            right: 12px;
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            pointer-events: auto;
+            touch-action: manipulation;
+        }
+
+        .action-btn {
+            border-radius: 50%;
+            font-weight: 900;
+            color: #fff;
+            border: 2px solid #000;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.8);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+            pointer-events: auto;
+            text-shadow: 0 1px 2px #000;
+        }
+
+        .action-btn.pressed { transform: scale(0.93); filter: brightness(1.22); }
+        #btn-sprint { width: 50px; height: 50px; font-size: 9px; background: rgba(39, 174, 96, 0.94); }
+        #btn-action { width: 60px; height: 60px; font-size: 8.5px; text-align: center; line-height: 1.1; background: rgba(41, 128, 185, 0.95); }
+        #btn-fire { width: 72px; height: 72px; font-size: 12px; background: rgba(192, 57, 43, 0.96); }
+
+        #drive-controls {
+            position: absolute;
+            left: 10px;
+            right: 10px;
+            bottom: 10px;
+            display: none;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 8px;
+            pointer-events: none;
+            z-index: 23;
+        }
+
+        #drive-controls.active { display: flex; }
+        .drive-steer-group { display: flex; gap: 8px; pointer-events: auto; touch-action: manipulation; }
+
+        .drive-btn {
+            border: 2px solid #000;
+            border-radius: 10px;
+            color: #fff;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            touch-action: manipulation;
+            pointer-events: auto;
+        }
+
+        .drive-btn.pressed { transform: scale(0.94); filter: brightness(1.25); }
+        #btn-steer-left, #btn-steer-right { width: 66px; height: 72px; font-size: 11px; background: rgba(38, 50, 64, 0.92); border-color: #f1c40f; }
+
+        #drive-stick-pad {
+            display: none;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.09);
+            border: 2px solid #f1c40f;
+            position: relative;
+            pointer-events: auto;
+            touch-action: none;
+        }
+
+        #drive-stick-pad.active { display: block; }
+        #drive-stick-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 38px;
+            height: 38px;
+            margin-left: -19px;
+            margin-top: -19px;
+            border-radius: 50%;
+            background: rgba(241, 196, 15, 0.92);
+            border: 2px solid #000;
+            pointer-events: none;
+        }
+
+        .drive-right-cluster { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: auto; touch-action: manipulation; }
+        .drive-top-mini { display: flex; gap: 6px; }
+        #btn-exit-car { width: 56px; height: 32px; font-size: 10px; background: rgba(41, 128, 185, 0.94); }
+        #btn-driveby-fire { width: 64px; height: 32px; font-size: 10px; background: rgba(192, 57, 43, 0.95); }
+        .drive-pedals { display: flex; gap: 8px; }
+        #btn-brake { width: 62px; height: 54px; font-size: 10px; background: rgba(183, 28, 28, 0.94); }
+        #btn-gas { width: 72px; height: 54px; font-size: 11px; background: rgba(39, 174, 96, 0.95); }
+
+        #start-pill {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 60;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(14, 11, 9, 0.96);
+            border: 2px solid #f1c40f;
+            border-radius: 999px;
+            padding: 6px 10px 6px 13px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.9);
+            cursor: pointer;
+            touch-action: manipulation;
+            pointer-events: auto;
+            max-width: 96vw;
+        }
+
+        #start-pill.hidden { display: none; }
+        #start-pill-col { display: flex; flex-direction: column; min-width: 0; }
+        #start-pill-label { font-size: 10px; font-weight: 900; color: #f7dc6f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #start-pill-status { font-size: 8px; font-weight: 700; color: #aed6f1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        #btn-start {
+            background: #f1c40f;
+            color: #0b0e12;
+            border: 1.5px solid #000;
+            border-radius: 999px;
+            padding: 7px 13px;
+            font-size: 10.5px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            touch-action: manipulation;
+            pointer-events: auto;
+            flex-shrink: 0;
+        }
+
+        #end-banner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 65;
+            background: rgba(12, 10, 8, 0.96);
+            border: 2.5px solid #f1c40f;
+            border-radius: 12px;
+            padding: 16px 20px;
+            text-align: center;
+            max-width: 90vw;
+            display: none;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.92);
+            pointer-events: auto;
+        }
+
+        #end-banner.open { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+        #end-title {
+            margin: 0;
+            font-family: "Impact", "Arial Black", sans-serif;
+            font-size: 22px;
+            letter-spacing: 1px;
+            color: #f1c40f;
+            text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000;
+        }
+
+        #end-respect { margin: 0; font-size: 11.5px; font-weight: 900; color: #58d68d; }
+        #end-desc { margin: 0; font-size: 12px; color: #ecf0f1; }
+        .end-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+        .end-btn {
+            background: #f1c40f;
+            color: #0b0e12;
+            border: 2px solid #000;
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 11px;
+            font-weight: 900;
+            cursor: pointer;
+            touch-action: manipulation;
+            pointer-events: auto;
+        }
+
+        .end-btn.next { background: #2ecc71; color: #06130b; }
+
+        .modal-shell {
+            position: absolute;
+            inset: 0;
+            background: rgba(9, 11, 15, 0.97);
+            z-index: 80;
+            display: none;
+            flex-direction: column;
+            padding: 8px;
+            gap: 6px;
+            pointer-events: auto;
+        }
+
+        .modal-shell.open { display: flex; }
+
+        .map-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
+        .map-title { font-size: 11px; font-weight: 900; letter-spacing: 0.6px; color: #f1c40f; white-space: nowrap; }
+        .map-toolbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+
+        .map-btn {
+            font-size: 10px;
+            font-weight: 800;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(241, 196, 15, 0.7);
+            padding: 4px 7px;
+            border-radius: 6px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .map-btn.active { background: #f1c40f; color: #000; }
+        .map-btn.freeroam { background: #2ecc71; color: #05140b; border-color: #000; }
+        .btn-close-modal { background: #c0392b; border-color: #fff; color: #fff; padding: 4px 10px; }
+
+        .chapter-tabs { display: flex; gap: 4px; flex-wrap: wrap; flex-shrink: 0; }
+        .ch-tab {
+            font-size: 9.5px;
+            font-weight: 900;
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(241, 196, 15, 0.65);
+            background: rgba(255, 255, 255, 0.08);
+            color: #f7dc6f;
+            cursor: pointer;
+        }
+        .ch-tab.active { background: #f1c40f; color: #0b0e12; }
+
+        #world-map-canvas {
+            flex: 1;
+            width: 100%;
+            min-height: 0;
+            border: 2px solid #d4af37;
+            border-radius: 8px;
+            background: #0d131a;
+            touch-action: none;
+        }
+
+        .map-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 9px;
+            color: #dcdde1;
+            background: rgba(0, 0, 0, 0.78);
+            padding: 4px 8px;
+            border-radius: 6px;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+
+        .legend-row { display: flex; gap: 6px; flex-wrap: wrap; }
+        .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 3px; }
+
+        #missions-list {
+            flex: 1;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 2px;
+        }
+
+        .mission-card {
+            background: rgba(25, 32, 42, 0.94);
+            border: 1.5px solid rgba(241, 196, 15, 0.55);
+            border-radius: 8px;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .mission-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .mission-card-title { font-size: 11.5px; font-weight: 900; color: #f7dc6f; }
+        .mission-card-reward { font-size: 10.5px; font-weight: 900; color: #58d68d; }
+        .mission-card-meta { font-size: 9px; color: #aed6f1; }
+        .mission-card-desc { font-size: 10px; color: #ecf0f1; }
+
+        .mission-card-btn {
+            align-self: flex-start;
+            margin-top: 3px;
+            background: #f1c40f;
+            color: #0b0e12;
+            border: 1.5px solid #000;
+            border-radius: 6px;
+            padding: 4px 11px;
+            font-size: 9.5px;
+            font-weight: 900;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        #builder-json {
+            flex: 1;
+            width: 100%;
+            min-height: 140px;
+            background: #0a0f14;
+            color: #58d68d;
+            border: 1.5px solid #d4af37;
+            border-radius: 8px;
+            padding: 8px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 10px;
+            -webkit-user-select: text;
+            user-select: text;
+        }
+
+        #builder-status { font-size: 9.5px; color: #f7dc6f; min-height: 14px; }
+    </style>
+</head>
+<body>
+    <div id="game-shell">
+        <div id="three-container"></div>
+        <canvas id="fallback-canvas"></canvas>
+        <div id="labels-layer"></div>
+
+        <!-- Layer Filmati Letterbox GTA San Andreas -->
+        <div id="cutscene-layer" onclick="window.GTA_PUGS_CUTSCENE_TAP && window.GTA_PUGS_CUTSCENE_TAP()">
+            <div class="letterbox-bar top"></div>
+            <div id="cutscene-header">
+                <span id="cutscene-badge">FILMATO • GTA PUGS</span>
+                <button type="button" id="btn-skip-cutscene" onclick="event.stopPropagation(); window.GTA_PUGS_SKIP_CUTSCENE && window.GTA_PUGS_SKIP_CUTSCENE();">SALTA</button>
+            </div>
+            <div id="cutscene-caption-box">
+                <div id="cutscene-speaker">GUIO</div>
+                <div id="cutscene-line">...</div>
+                <div id="cutscene-progress-wrap"><div id="cutscene-progress-fill"></div></div>
+            </div>
+            <div class="letterbox-bar bottom"></div>
+        </div>
+
+        <!-- Card Fine Capitolo / Fine Campagna in Numeri Romani -->
+        <div id="chapter-card-layer" onclick="window.GTA_PUGS_CHAPTER_CARD_CONTINUE && window.GTA_PUGS_CHAPTER_CARD_CONTINUE()">
+            <div class="chapter-card-box" onclick="event.stopPropagation()">
+                <div class="chapter-card-sub" id="chapter-card-sub">CAMPAGNA DEFINITIVA • COMPLETATO</div>
+                <div id="chapter-card-roman">CAPITOLO I</div>
+                <div id="chapter-card-title">SOUTH SIDE / ARCISUD</div>
+                <div id="chapter-card-desc">Tutte le 6 missioni del capitolo sono state completate.</div>
+                <div id="chapter-card-stats">BOTTINO TOTALE: $0</div>
+                <div class="end-actions" id="chapter-card-actions">
+                    <button type="button" id="btn-card-next" class="end-btn next" onclick="window.GTA_PUGS_CHAPTER_CARD_CONTINUE && window.GTA_PUGS_CHAPTER_CARD_CONTINUE()">PROSSIMA MISSIONE</button>
+                    <button type="button" id="btn-card-freeroam" class="end-btn next" style="display:none" onclick="window.GTA_PUGS_ENTER_FREEROAM && window.GTA_PUGS_ENTER_FREEROAM()">GIOCA LIBERAMENTE</button>
+                    <button type="button" class="end-btn" onclick="window.GTA_PUGS_UI && window.GTA_PUGS_UI('MISSIONS')">MISSIONI</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="hud-layer">
+            <div id="radar-box">
+                <div class="radar-ring-wrap">
+                    <canvas id="radar-canvas" width="96" height="96"></canvas>
+                    <div class="radar-north-badge">N</div>
+                </div>
+                <div class="district-tag" id="district-tag">SOUTH SIDE • ARCISUD</div>
+                <div id="touch-debug-pill">TOUCH: 0 | 2D-SA</div>
+            </div>
+
+            <div id="objective-banner">CAPITOLO I • 1/6: Tocca AVVIA</div>
+            <div id="nav-arrow">▲ 0m</div>
+
+            <div id="sa-top-right">
+                <div class="sa-upper-row">
+                    <div id="sa-weapon-box" title="Arma equipaggiata">
+                        <svg width="22" height="16" viewBox="0 0 28 20" fill="none" stroke="#f1c40f" stroke-width="2.4">
+                            <path d="M3 7h17l4 3-2 3H13l-2 5H7l1-6H3z"></path>
+                        </svg>
+                        <span id="sa-ammo-text">9MM ∞</span>
+                    </div>
+                    <div class="sa-vitals-col">
+                        <div id="sa-clock">02:40</div>
+                        <div id="money-display">$00000000</div>
+                        <div class="sa-bar-wrap" title="Salute"><div id="health-bar-fill"></div></div>
+                        <div class="sa-bar-wrap armor" title="Giubbotto"><div id="armor-bar-fill"></div></div>
+                    </div>
+                </div>
+                <div id="wanted-stars">★☆☆☆☆</div>
+                <div class="sa-utility-row">
+                    <button type="button" id="btn-freeroam" class="hud-mini-btn freeroam-on" onclick="window.GTA_PUGS_ENTER_FREEROAM && window.GTA_PUGS_ENTER_FREEROAM()">FREE ROAM</button>
+                    <button type="button" id="btn-missions" class="hud-mini-btn alt" onclick="window.GTA_PUGS_UI && window.GTA_PUGS_UI('MISSIONS')">MISSIONI (36)</button>
+                    <button type="button" id="btn-builder" class="hud-mini-btn alt" onclick="window.GTA_PUGS_UI && window.GTA_PUGS_UI('BUILDER')">JSON</button>
+                    <button type="button" id="btn-cam" class="hud-mini-btn" onclick="window.GTA_PUGS_CAM && window.GTA_PUGS_CAM()">CAM</button>
+                    <button type="button" id="btn-open-map" class="hud-mini-btn" onclick="window.GTA_PUGS_MAP && window.GTA_PUGS_MAP('OPEN')">MAPPA</button>
+                    <button type="button" id="btn-hud-tag" class="hud-mini-btn" onclick="window.GTA_PUGS_MAP && window.GTA_PUGS_MAP('TAG')">TAG</button>
+                </div>
+                <div id="drive-telemetry">
+                    <span id="speed-readout">0 KM/H</span>
+                    <span id="steer-readout">0°</span>
+                    <button type="button" id="btn-steer-mode">STICK</button>
+                </div>
+            </div>
+
+            <div id="subtitle-box"></div>
+
+            <div id="foot-controls">
+                <div id="joystick-zone"><div id="joystick-knob"></div></div>
+                <div id="action-zone">
+                    <button type="button" class="action-btn" id="btn-sprint">CORRI</button>
+                    <button type="button" class="action-btn" id="btn-action">AUTO /<br>AZIONE</button>
+                    <button type="button" class="action-btn" id="btn-fire">SPARA</button>
+                </div>
+            </div>
+
+            <div id="drive-controls">
+                <div class="drive-steer-group" id="drive-buttons-group">
+                    <button type="button" class="drive-btn" id="btn-steer-left">◀ SIN</button>
+                    <button type="button" class="drive-btn" id="btn-steer-right">DES ▶</button>
+                </div>
+                <div id="drive-stick-pad"><div id="drive-stick-knob"></div></div>
+                <div class="drive-right-cluster">
+                    <div class="drive-top-mini">
+                        <button type="button" class="drive-btn" id="btn-exit-car">ESCI</button>
+                        <button type="button" class="drive-btn" id="btn-driveby-fire">SPARA</button>
+                    </div>
+                    <div class="drive-pedals">
+                        <button type="button" class="drive-btn" id="btn-brake">FRENO</button>
+                        <button type="button" class="drive-btn" id="btn-gas">GAS</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="start-pill" onclick="window.GTA_PUGS_START && window.GTA_PUGS_START('PILL')">
+            <div id="start-pill-col">
+                <span id="start-pill-label">CAPITOLO I • 1/6 COLPO BANCA CENTRALE</span>
+                <span id="start-pill-status">36 Missioni + Gioco Libero • Tocca AVVIA</span>
+            </div>
+            <button type="button" id="btn-start" onclick="event.stopPropagation(); window.GTA_PUGS_START && window.GTA_PUGS_START('BTN');">AVVIA MISSIONE</button>
+        </div>
+
+        <div id="end-banner">
+            <h2 id="end-title">MISSIONE SUPERATA!</h2>
+            <p id="end-respect">RISPETTO +</p>
+            <p id="end-desc">Missione completata.</p>
+            <div class="end-actions">
+                <button type="button" id="btn-next-mission" class="end-btn next" onclick="window.GTA_PUGS_NEXT && window.GTA_PUGS_NEXT()">PROSSIMA MISSIONE</button>
+                <button type="button" id="btn-banner-freeroam" class="end-btn next" onclick="window.GTA_PUGS_ENTER_FREEROAM && window.GTA_PUGS_ENTER_FREEROAM()">GIOCA LIBERAMENTE</button>
+                <button type="button" id="btn-restart" class="end-btn" onclick="window.GTA_PUGS_START && window.GTA_PUGS_START('RESTART')">GIOCA ANCORA</button>
+            </div>
+        </div>
+
+        <div id="missions-modal" class="modal-shell" role="dialog" aria-label="Selettore Missioni">
+            <div class="map-header">
+                <div class="map-title">CAMPAGNA DEFINITIVA — 6 CAPITOLI × 6 MISSIONI (36)</div>
+                <div class="map-toolbar">
+                    <button type="button" class="map-btn freeroam" onclick="window.GTA_PUGS_ENTER_FREEROAM && window.GTA_PUGS_ENTER_FREEROAM()">GIOCA LIBERAMENTE</button>
+                    <button type="button" class="map-btn btn-close-modal" onclick="window.GTA_PUGS_UI && window.GTA_PUGS_UI('CLOSE')">CHIUDI</button>
+                </div>
+            </div>
+            <div class="chapter-tabs" id="chapter-tabs"></div>
+            <div id="missions-list"></div>
+        </div>
+
+        <div id="builder-modal" class="modal-shell" role="dialog" aria-label="JSON Mission Builder">
+            <div class="map-header">
+                <div class="map-title">JSON MISSION BUILDER</div>
+                <div class="map-toolbar">
+                    <button type="button" class="map-btn" onclick="window.GTA_PUGS_BUILDER && window.GTA_PUGS_BUILDER('TEMPLATE')">TEMPLATE</button>
+                    <button type="button" class="map-btn" onclick="window.GTA_PUGS_BUILDER && window.GTA_PUGS_BUILDER('EXPORT')">ESPORTA</button>
+                    <button type="button" class="map-btn" onclick="window.GTA_PUGS_BUILDER && window.GTA_PUGS_BUILDER('COPY')">COPIA</button>
+                    <button type="button" class="map-btn active" onclick="window.GTA_PUGS_BUILDER && window.GTA_PUGS_BUILDER('IMPORT')">IMPORTA &amp; AVVIA</button>
+                    <button type="button" class="map-btn btn-close-modal" onclick="window.GTA_PUGS_UI && window.GTA_PUGS_UI('CLOSE')">CHIUDI</button>
+                </div>
+            </div>
+            <textarea id="builder-json" spellcheck="false"></textarea>
+            <div id="builder-status">Modifica il JSON e premi IMPORTA &amp; AVVIA.</div>
+        </div>
+
+        <div id="map-modal" class="modal-shell" role="dialog" aria-label="Mappa GTA Pugs">
+            <div class="map-header">
+                <div class="map-title">MAPPA GTA PUGS — NORTH • CENTER • SOUTH SIDE</div>
+                <div class="map-toolbar">
+                    <button type="button" id="btn-zoom-in" class="map-btn" onclick="window.GTA_PUGS_MAP && window.GTA_PUGS_MAP('ZOOM_IN')">+</button>
+                    <button type="button" id="btn-zoom-out" class="map-btn" onclick="window.GTA_PUGS_MAP && window.GTA_PUGS_MAP('ZOOM_OUT')">-</button>
+                    <button type="button" id="btn-pin-mode" class="map-btn" onclick="window.GTA_PUGS_MAP && window.GTA_PUGS_MAP('PIN')">PIN</button>
+                    <button type="button" id="btn-toggle-labels" class="map-btn active" onclick="window.GTA_PUGS_MAP && window.GTA_PUGS_MAP('TAG')">TAG</button>
+                    <button type="button" id="btn-center-map" class="map-btn" onclick="window.GTA_PUGS_MAP && window.GTA_PUGS_MAP('CENTER')">CENTRA</button>
+                    <button type="button" id="btn-close-map" class="map-btn btn-close-modal" onclick="window.GTA_PUGS_MAP && window.GTA_PUGS_MAP('CLOSE')">CHIUDI</button>
+                </div>
+            </div>
+            <canvas id="world-map-canvas"></canvas>
+            <div class="map-footer">
+                <div class="legend-row">
+                    <span><i class="dot" style="background:#fff"></i>Guio</span>
+                    <span><i class="dot" style="background:#af7ac5"></i>Arthur (Cap.III+)</span>
+                    <span><i class="dot" style="background:#f39c12"></i>Pugs</span>
+                    <span><i class="dot" style="background:#f9e79f"></i>PNG Inventati</span>
+                    <span><i class="dot" style="background:#e74c3c"></i>Cinese/SWAT</span>
+                    <span><i class="dot" style="background:#5dade2"></i>Russa</span>
+                    <span><i class="dot" style="background:#3498db"></i>Polizia</span>
+                </div>
+                <div id="map-status">Trascina • Tocca PIN per segnare</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const WORLD_W = 1900;
+            const WORLD_H = 1360;
+
+            const CHAPTER_ROMAN = {
+                1: 'CAPITOLO I',
+                2: 'CAPITOLO II',
+                3: 'CAPITOLO III',
+                4: 'CAPITOLO IV',
+                5: 'CAPITOLO V',
+                6: 'CAPITOLO VI'
+            };
+
+            const CHAPTER_META = {
+                1: { label: 'SOUTH SIDE / ARCISUD', factionRule: 'POLIZIA + SWAT (NO MAFIA)', clock: '02:40' },
+                2: { label: 'NORTH SIDE / ARCIEST', factionRule: 'POLIZIA + MAFIA (NO ARTHUR)', clock: '20:10' },
+                3: { label: 'ARCIEST • ARRIVO ARTHUR', factionRule: 'MAFIA + POLIZIA (ARTHUR CAP.III+)', clock: '21:45' },
+                4: { label: 'NORTH SIDE • COLPI', factionRule: 'MAFIA + POLIZIA (CREW COMPLETA)', clock: '00:50' },
+                5: { label: 'CENTER SIDE • VALCENTRO', factionRule: 'POLIZIA + SWAT + MISTO', clock: '02:15' },
+                6: { label: 'FINALE • ARCISUD LOCKDOWN', factionRule: 'POLIZIA + SWAT SHOWDOWN', clock: '04:30' }
+            };
+
+            const roads = [
+                { x: 0, y: 240, w: WORLD_W, h: 105 },
+                { x: 0, y: 660, w: WORLD_W, h: 115 },
+                { x: 0, y: 1070, w: WORLD_W, h: 105 },
+                { x: 260, y: 0, w: 105, h: WORLD_H },
+                { x: 930, y: 0, w: 115, h: WORLD_H },
+                { x: 1520, y: 0, w: 105, h: WORLD_H }
+            ];
+
+            const buildings = [
+                { x: 60, y: 60, w: 175, h: 150, h3d: 62, color: 0x3b4d5e, css: '#3b4d5e' },
+                { x: 405, y: 60, w: 480, h: 150, h3d: 82, color: 0x32414f, css: '#32414f' },
+                { x: 1095, y: 60, w: 380, h: 150, h3d: 72, color: 0x424949, css: '#424949' },
+                { x: 60, y: 385, w: 175, h: 240, h3d: 58, color: 0x415466, css: '#415466' },
+                { x: 410, y: 385, w: 195, h: 240, h3d: 92, color: 0x2c3e50, css: '#2c3e50' },
+                { x: 685, y: 385, w: 195, h: 240, h3d: 92, color: 0x2c3e50, css: '#2c3e50' },
+                { x: 1095, y: 385, w: 380, h: 225, h3d: 74, color: 0x4a1936, css: '#4a1936' },
+                { x: 1660, y: 385, w: 195, h: 165, h3d: 76, color: 0x344452, css: '#344452' },
+                { x: 60, y: 815, w: 175, h: 215, h3d: 60, color: 0x3a4b5c, css: '#3a4b5c' },
+                { x: 415, y: 815, w: 465, h: 215, h3d: 84, color: 0x32414f, css: '#32414f' },
+                { x: 1095, y: 815, w: 380, h: 215, h3d: 64, color: 0x3c4d5e, css: '#3c4d5e' },
+                { x: 1660, y: 815, w: 195, h: 215, h3d: 68, color: 0x364655, css: '#364655' }
+            ];
+
+            const INVENTED_NPCS = {
+                mara: { name: 'ISP. MARA VALLI', role: 'Polizia South Side', speaker: 'ISP. MARA VALLI', cls: 'npc' },
+                rino: { name: 'COMM. RINO FERRETTI', role: 'Questura ArciSud', speaker: 'COMM. RINO FERRETTI', cls: 'npc' },
+                dario: { name: 'CAP. DARIO SARTI', role: 'Unità SWAT', speaker: 'CAP. DARIO SARTI', cls: 'npc' },
+                ivo: { name: 'DON IVO BRAMBILLA', role: 'Mafia Russa', speaker: 'DON IVO BRAMBILLA', cls: 'npc' },
+                bao: { name: 'BAO CHEN', role: 'Mafia Cinese', speaker: 'BAO CHEN', cls: 'npc' },
+                nora: { name: 'AVV. NORA CONTI', role: 'Broker Valcentro', speaker: 'AVV. NORA CONTI', cls: 'npc' },
+                enzo: { name: 'ENZO GALBIATI', role: 'Capo Porto', speaker: 'ENZO GALBIATI', cls: 'npc' }
+            };
+
+            const SPOT_BANK = [
+                { primary: { label: 'BANCA CENTRALE', x: 645, y: 615 }, secondary: { label: 'CAVEAU', x: 645, y: 470 }, extraction: { label: 'COVO ARCISUD', x: 1755, y: 1205 } },
+                { primary: { label: 'SCALO ARCINORD', x: 985, y: 295 }, secondary: { label: 'CAMERA MERCI', x: 985, y: 495 }, extraction: { label: 'MOLO EST', x: 1740, y: 715 } },
+                { primary: { label: 'CLUB VELVET', x: 1275, y: 635 }, secondary: { label: 'IMBOSCATA', x: 1275, y: 715 }, extraction: { label: 'RIFUGIO ARCIEST', x: 1735, y: 1210 } },
+                { primary: { label: 'DEPOSITO NORD', x: 1572, y: 715 }, secondary: { label: 'CAVEAU BLINDATO', x: 1572, y: 585 }, extraction: { label: 'PORTO NERO', x: 315, y: 1125 } },
+                { primary: { label: 'TORRE VALCENTRO', x: 985, y: 715 }, secondary: { label: 'SALONE SOLARIA', x: 1572, y: 585 }, extraction: { label: 'HELIPAD PORTONERO', x: 1755, y: 1205 } },
+                { primary: { label: 'BARRIERA ARCISUD', x: 645, y: 715 }, secondary: { label: 'COMANDO SWAT', x: 645, y: 470 }, extraction: { label: 'PONTE FINALE', x: 315, y: 295 } }
+            ];
+
+            function getDistrictAt(x, y) {
+                if (x < 920 && y >= 640) return 'SOUTH SIDE • ARCISUD';
+                if (x >= 920 && y < 780) return 'NORTH SIDE • ARCIEST';
+                if (x >= 860 && x <= 1280 && y >= 560 && y <= 920) return 'CENTER SIDE • VALCENTRO';
+                if (y >= 1020) return 'PORTONERO • MOLI';
+                return 'SOLARIA • DISTRETTO';
+            }
+
+            function getAllowedFactionsForDistrict(districtLabel, chapterOverride) {
+                const d = (districtLabel || '').toUpperCase();
+                if (d.indexOf('ARCISUD') >= 0 || d.indexOf('SOUTH SIDE') >= 0 || chapterOverride === 1 || chapterOverride === 6) {
+                    return ['POLIZIA', 'SWAT'];
+                }
+                if (d.indexOf('ARCIEST') >= 0 || d.indexOf('NORTH SIDE') >= 0 || chapterOverride === 2 || chapterOverride === 3 || chapterOverride === 4) {
+                    return ['MAFIA CINESE', 'MAFIA RUSSA', 'POLIZIA'];
+                }
+                return ['POLIZIA', 'SWAT', 'MAFIA CINESE'];
+            }
+
+            function buildAllMissions() {
+                const list = [];
+                const titlesByChapter = {
+                    1: [
+                        'Colpo #1: Banca Centrale',
+                        'Scorta Blindata di Mara Valli',
+                        'Blocco su Viale ArciSud',
+                        'Assalto al Caveau Sud',
+                        'Fuga dalle Volanti di Ferretti',
+                        'Resa dei Conti con Sarti'
+                    ],
+                    2: [
+                        'Valico verso Arcinord',
+                        'Pedaggio di Bao Chen',
+                        'Incontro con Don Ivo Brambilla',
+                        'Magazzino Doganale Est',
+                        'Doppia Pressione in Tangenziale',
+                        'Patto Sospeso ad Arciest'
+                    ],
+                    3: [
+                        'Incontro con Arthur al Velvet',
+                        'Scorta di Arthur tra i Clan',
+                        'Recupero Documenti di Bao Chen',
+                        'Tregua Armata con Brambilla',
+                        'Colpo Lampo in Galleria Nord',
+                        'I Pugs al Completo ad Arciest'
+                    ],
+                    4: [
+                        'Deposito Blindato Nord',
+                        'Convoglio Corazzato di Ivo',
+                        'Archivi Segreti di Bao Chen',
+                        'Incursione sul Molo Nord',
+                        'Doppio Blocco Polizia/Mafia',
+                        'Cassa Forte di Arciest'
+                    ],
+                    5: [
+                        'Dossier di Nora Conti',
+                        'Caveau di Valcentro',
+                        'Attracco con Enzo Galbiati',
+                        'Raid Notturno a Portonero',
+                        'Assalto alle Torri di Solaria',
+                        'Colpo del Sindacato Centrale'
+                    ],
+                    6: [
+                        'Ritorno ad ArciSud',
+                        'Sfondamento Barriera SWAT',
+                        'Assedio di Mara Valli',
+                        'Mandato di Rino Ferretti',
+                        'Ultima Linea di Dario Sarti',
+                        'Eredità dei Pugs'
+                    ]
+                };
+
+                for (let ch = 1; ch <= 6; ch++) {
+                    const meta = CHAPTER_META[ch];
+                    const titles = titlesByChapter[ch];
+                    for (let mIdx = 0; mIdx < 6; mIdx++) {
+                        const isCap3Intro = (ch === 3 && mIdx === 0);
+                        const includeArthur = (ch >= 3 && !isCap3Intro);
+                        const arthurJoinsOnPhase1 = isCap3Intro;
+                        const allowedFactions = getAllowedFactionsForDistrict(meta.label, ch);
+                        const spotSet = SPOT_BANK[(ch - 1 + mIdx) % SPOT_BANK.length];
+                        const phase2Mode = (mIdx % 2 === 1) ? 'ambush' : 'vault';
+
+                        let npcKey = 'mara';
+                        if (ch === 1) npcKey = mIdx < 2 ? 'mara' : (mIdx < 4 ? 'rino' : 'dario');
+                        else if (ch === 2) npcKey = (mIdx % 2 === 0) ? 'bao' : 'ivo';
+                        else if (ch === 3) npcKey = (mIdx % 2 === 0) ? 'bao' : 'ivo';
+                        else if (ch === 4) npcKey = (mIdx % 2 === 0) ? 'ivo' : 'bao';
+                        else if (ch === 5) npcKey = (mIdx % 2 === 0) ? 'nora' : 'enzo';
+                        else npcKey = mIdx < 2 ? 'dario' : (mIdx < 4 ? 'mara' : 'rino');
+
+                        const npc = INVENTED_NPCS[npcKey];
+                        const reward = (ch * 100000) + (mIdx + 1) * 35000;
+
+                        const initialEnemies = [
+                            { x: spotSet.primary.x - 110, y: spotSet.primary.y + 85, faction: allowedFactions[0], isPatrolCar: true },
+                            { x: spotSet.primary.x + 115, y: spotSet.primary.y + 85, faction: allowedFactions[allowedFactions.length - 1], isPatrolCar: false },
+                            { x: 1020, y: 710, faction: allowedFactions[0], isPatrolCar: true }
+                        ];
+
+                        const ambushEnemies = [
+                            { x: spotSet.secondary.x - 95, y: spotSet.secondary.y + 120, faction: allowedFactions[allowedFactions.length - 1], isPatrolCar: false },
+                            { x: spotSet.secondary.x + 95, y: spotSet.secondary.y + 120, faction: allowedFactions[0], isPatrolCar: false },
+                            { x: spotSet.primary.x, y: spotSet.primary.y + 145, faction: allowedFactions[0], isPatrolCar: true },
+                            { x: 1560, y: 720, faction: allowedFactions[allowedFactions.length - 1], isPatrolCar: true }
+                        ];
+
+                        list.push({
+                            id: 'cap' + ch + '_m' + (mIdx + 1),
+                            chapter: ch,
+                            missionNumber: mIdx + 1,
+                            isChapterFinale: (mIdx === 5),
+                            isCampaignFinale: (ch === 6 && mIdx === 5),
+                            title: CHAPTER_ROMAN[ch] + ' • ' + (mIdx + 1) + '/6 ' + titles[mIdx],
+                            district: meta.label,
+                            clock: meta.clock,
+                            reward: reward,
+                            includeArthur: includeArthur,
+                            arthurJoinsOnPhase1: arthurJoinsOnPhase1,
+                            allowedFactions: allowedFactions,
+                            npcKey: npcKey,
+                            phase2Mode: phase2Mode,
+                            phase2TargetKills: 5,
+                            spawn: { guioX: 230, guioY: 295, carX: 305, carY: 295 },
+                            spots: {
+                                primary: { label: spotSet.primary.label, cls: 'bank', color: 0xf1c40f, x: spotSet.primary.x, y: spotSet.primary.y, radius: 72 },
+                                secondary: { label: spotSet.secondary.label, cls: 'spot', color: 0x5dade2, x: spotSet.secondary.x, y: spotSet.secondary.y, radius: 96 },
+                                extraction: { label: spotSet.extraction.label, cls: 'spot', color: 0x2ecc71, x: spotSet.extraction.x, y: spotSet.extraction.y, radius: 72 }
+                            },
+                            pickups: [
+                                { type: 'armor', x: 985, y: 295 },
+                                { type: 'cash', x: spotSet.secondary.x, y: spotSet.secondary.y + 55 },
+                                { type: 'armor', x: 1570, y: 920 }
+                            ],
+                            initialEnemies: initialEnemies,
+                            ambushEnemies: ambushEnemies,
+                            description: meta.factionRule + ' • Contatto: ' + npc.name + '.',
+                            cutscenes: {
+                                intro: [
+                                    { speaker: 'GUIO', text: CHAPTER_ROMAN[ch] + ', missione ' + (mIdx + 1) + '/6: ' + titles[mIdx] + '.' },
+                                    { speaker: npc.speaker, text: 'I miei uomini presidiano ' + spotSet.primary.label + '. Non sottovalutateci.' },
+                                    { speaker: 'TOTO', text: 'Motore caldo. Puntiamo subito all\'obiettivo.' }
+                                ],
+                                phase1: [
+                                    { speaker: arthurJoinsOnPhase1 ? 'ARTHUR' : 'BRICIO', text: arthurJoinsOnPhase1 ? 'Sono Arthur! Copro io i Pugs da qui in avanti.' : 'Posizione aperta! Attiviamo la fase 2.' },
+                                    { speaker: 'SISTEMA', text: 'ALLARME — ' + allowedFactions.join(' / ') + ' in risposta.' }
+                                ],
+                                phase2: [
+                                    { speaker: 'NINO', text: 'Obiettivo completato! Tutti in auto verso ' + spotSet.extraction.label + '.' }
+                                ],
+                                outro: [
+                                    { speaker: 'GUIO', text: 'Colpo pulito. Contanti al sicuro.' }
+                                ]
+                            }
+                        });
+                    }
+                }
+                return list;
+            }
+
+            const MISSIONS = buildAllMissions();
+            let currentMissionIndex = 0;
+            let selectedMissionTabChapter = 1;
+
+            const threeContainer = document.getElementById('three-container');
+            const fallbackCanvas = document.getElementById('fallback-canvas');
+            const fallbackCtx = fallbackCanvas.getContext('2d');
+            const labelsLayer = document.getElementById('labels-layer');
+            const radarCanvas = document.getElementById('radar-canvas');
+            const radarCtx = radarCanvas.getContext('2d');
+            const mapCanvas = document.getElementById('world-map-canvas');
+            const mapCtx = mapCanvas.getContext('2d');
+
+            let use3D = false;
+            let scene = null;
+            let camera3D = null;
+            let renderer = null;
+            let guioMesh = null;
+            let arthurMesh = null;
+            let carMesh = null;
+            let crewMeshes = [];
+            let enemyMeshes = [];
+            let bulletMeshes = [];
+            let pickupMeshes = [];
+            let sirenLights = [];
+            let beaconGroups = [];
+
+            const activeTouchPointers = new Set();
+
+            let gameState = 'menu'; // menu | cutscene | playing | freeroam | won | lost | chapter_card
+            let freeRoamActive = false;
+            let campaignCompleted = false;
+            let freeRoamEvent = null; // { id, title, x, y, type, reward, progress }
+            let freeRoamEventCd = 4;
+            let missionPhase = 0;
+            let cashTotal = 0;
+            let wanted = 1;
+            let subtitleTimer = 0;
+            let secondaryProgress = 0;
+            let phaseKills = 0;
+            let activeModal = null;
+            let pinMode = false;
+            let showLabels = true;
+            let customPin = null;
+            let startLockUntil = 0;
+            let sirenPhase = 0;
+            let gameMinutes = 2 * 60 + 40;
+            let camPreset = 0;
+            let camYawOffset = 0;
+            let camPitchOffset = 0;
+            let sprintHeld = false;
+
+            const cutscene = {
+                active: false, lines: [], index: 0, elapsed: 0,
+                orbitAngle: 0.45, focusX: 645, focusY: 540, radius: 175, height: 86, onComplete: null
+            };
+
+            const mapView = { zoom: 1, panX: 0, panY: 0, dragging: false, lastX: 0, lastY: 0 };
+            const camera2D = { x: 0, y: 0, lookX: 0, lookY: 0 };
+
+            const guio = { x: 230, y: 295, hp: 100, maxHp: 100, armor: 100, speed: 192, angle: 0, inCar: false, fireCd: 0 };
+            const crew = [
+                { id: 'BRICIO', color: 0xe67e22, css: '#e67e22', x: 200, y: 270, hp: 180, fireCd: 0, spread: 3 },
+                { id: 'TOTO',   color: 0xf1c40f, css: '#f1c40f', x: 200, y: 320, hp: 180, fireCd: 0, spread: 1 },
+                { id: 'NINO',   color: 0x48c9b0, css: '#48c9b0', x: 265, y: 270, hp: 180, fireCd: 0, spread: 2 }
+            ];
+            const arthur = { id: 'ARTHUR', x: 1275, y: 635, hp: 220, active: false, fireCd: 0 };
+            const car = { x: 305, y: 295, angle: 0, vx: 0, vy: 0, speed: 0, steerAngle: 0 };
+
+            let pickups = [];
+            let enemies = [];
+            let bullets = [];
+            const keys = {};
+            const joy = { active: false, touchId: null, dx: 0, dy: 0 };
+            const camDrag = { active: false, touchId: null, lastX: 0, lastY: 0 };
+            const driveStick = { active: false, touchId: null, dx: 0, dy: 0 };
+            const driveInput = { left: false, right: false, gas: false, brake: false, useStick: false };
+            let fireHeld = false;
+
+            let audioCtx = null;
+            let engineOsc = null;
+            let engineGain = null;
+            let sirenTimer = 0;
+
+            function setStatusText(txt) {
+                try {
+                    const el = document.getElementById('start-pill-status');
+                    if (el) el.textContent = txt;
+                } catch (_) {}
+            }
+
+            function unlockAudio() {
+                try {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (!AC) return;
+                    if (!audioCtx) audioCtx = new AC();
+                    if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+                    if (!engineOsc && audioCtx) {
+                        engineOsc = audioCtx.createOscillator();
+                        engineGain = audioCtx.createGain();
+                        engineOsc.type = 'sawtooth';
+                        engineOsc.frequency.value = 54;
+                        engineGain.gain.value = 0.0001;
+                        engineOsc.connect(engineGain);
+                        engineGain.connect(audioCtx.destination);
+                        engineOsc.start();
+                    }
+                } catch (_) {}
+            }
+
+            function playTone(freq, duration, type, vol) {
+                try {
+                    if (!audioCtx || audioCtx.state !== 'running') return;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = type || 'square';
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(vol || 0.03, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + duration);
+                } catch (_) {}
+            }
+
+            function updateAudio(dt) {
+                try {
+                    if (!audioCtx || audioCtx.state !== 'running' || !engineOsc || !engineGain) return;
+                    if (guio.inCar && (gameState === 'playing' || gameState === 'freeroam')) {
+                        engineOsc.frequency.setTargetAtTime(56 + Math.min(120, Math.abs(car.speed) * 0.28), audioCtx.currentTime, 0.08);
+                        engineGain.gain.setTargetAtTime(0.02, audioCtx.currentTime, 0.08);
+                    } else {
+                        engineGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.12);
+                    }
+                    if (wanted >= 3 && (gameState === 'playing' || gameState === 'freeroam')) {
+                        sirenTimer -= dt;
+                        if (sirenTimer <= 0) {
+                            sirenTimer = 0.85;
+                            playTone(Math.sin(sirenPhase) > 0 ? 740 : 540, 0.22, 'sine', 0.015);
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            function getMission() {
+                return MISSIONS[currentMissionIndex] || MISSIONS[0];
+            }
+
+            function getActiveSpot(phaseOverride) {
+                if (freeRoamActive && freeRoamEvent) {
+                    return { label: freeRoamEvent.title, x: freeRoamEvent.x, y: freeRoamEvent.y, radius: 78 };
+                }
+                const m = getMission();
+                const ph = (typeof phaseOverride === 'number') ? phaseOverride : missionPhase;
+                if (ph === 0) return m.spots.primary;
+                if (ph === 1) return m.spots.secondary;
+                return m.spots.extraction;
+            }
+
+            function isInsideObjectiveClearance(x, y, extraMargin) {
+                const m = getMission();
+                const pad = extraMargin || 42;
+                const keys = ['primary', 'secondary', 'extraction'];
+                for (let i = 0; i < keys.length; i++) {
+                    const sp = m.spots && m.spots[keys[i]];
+                    if (!sp) continue;
+                    if (Math.hypot(x - sp.x, y - sp.y) <= Math.max(sp.radius + pad, 112)) return true;
+                }
+                if (freeRoamEvent && Math.hypot(x - freeRoamEvent.x, y - freeRoamEvent.y) <= 125) return true;
+                return false;
+            }
+
+            function collidesBuilding(x, y, radius) {
+                if (isInsideObjectiveClearance(x, y, 24)) return false;
+                for (let i = 0; i < buildings.length; i++) {
+                    const b = buildings[i];
+                    const cx = Math.max(b.x, Math.min(x, b.x + b.w));
+                    const cy = Math.max(b.y, Math.min(y, b.y + b.h));
+                    if ((x - cx) * (x - cx) + (y - cy) * (y - cy) < radius * radius) return true;
+                }
+                return false;
+            }
+
+            function resolveSolidUnstuck(entity, radius) {
+                if (!collidesBuilding(entity.x, entity.y, radius)) return;
+                for (let dist = 12; dist <= 140; dist += 16) {
+                    for (let i = 0; i < 16; i++) {
+                        const a = (i / 16) * Math.PI * 2;
+                        const tx = Math.max(24, Math.min(WORLD_W - 24, entity.x + Math.cos(a) * dist));
+                        const ty = Math.max(24, Math.min(WORLD_H - 24, entity.y + Math.sin(a) * dist));
+                        if (!collidesBuilding(tx, ty, radius)) { entity.x = tx; entity.y = ty; return; }
+                    }
+                }
+            }
+
+            const tagPool = {};
+            function updateTagElement(key, text, cls, worldX, worldY, worldZ) {
+                if (!showLabels || cutscene.active || activeModal || gameState === 'chapter_card') {
+                    const existing = tagPool[key];
+                    if (existing) existing.style.display = 'none';
+                    return;
+                }
+                let el = tagPool[key];
+                if (!el) {
+                    el = document.createElement('div');
+                    el.className = 'world-tag ' + (cls || '');
+                    labelsLayer.appendChild(el);
+                    tagPool[key] = el;
+                }
+                el.className = 'world-tag ' + (cls || '');
+                el.textContent = text;
+
+                const w = threeContainer.clientWidth || window.innerWidth;
+                const h = threeContainer.clientHeight || window.innerHeight;
+                let sx = 0, sy = 0, visible = true;
+
+                if (use3D && camera3D) {
+                    const v = new THREE.Vector3(worldX - WORLD_W / 2, worldZ || 28, worldY - WORLD_H / 2);
+                    v.project(camera3D);
+                    visible = v.z > -1 && v.z < 1;
+                    sx = (v.x * 0.5 + 0.5) * w;
+                    sy = (-v.y * 0.5 + 0.5) * h;
+                } else {
+                    sx = worldX - camera2D.x;
+                    sy = worldY - camera2D.y - 20;
+                    visible = sx > -60 && sx < w + 60 && sy > -30 && sy < h + 30;
+                }
+
+                if (!visible || sx < -40 || sx > w + 40 || sy < -20 || sy > h + 20) {
+                    el.style.display = 'none';
+                } else {
+                    el.style.display = 'block';
+                    el.style.left = sx.toFixed(1) + 'px';
+                    el.style.top = sy.toFixed(1) + 'px';
+                }
+            }
+
+            function clearExtraTags(prefix, count) {
+                Object.keys(tagPool).forEach(function (k) {
+                    if (k.indexOf(prefix) === 0) {
+                        const idx = parseInt(k.slice(prefix.length), 10);
+                        if (idx >= count) tagPool[k].style.display = 'none';
+                    }
+                });
+            }
+
+            function updateTouchPill() {
+                const pill = document.getElementById('touch-debug-pill');
+                if (!pill) return;
+                const modeTxt = cutscene.active ? 'CUT' : (freeRoamActive ? 'FREE' : (guio.inCar ? (driveInput.useStick ? 'STICK' : 'DRIVE') : 'FOOT'));
+                pill.textContent = 'TOUCH: ' + activeTouchPointers.size + ' | ' + (use3D ? 'SA-3D ' : '2D-SA ') + modeTxt;
+            }
+
+            function setSubtitle(speaker, text, sec) {
+                const box = document.getElementById('subtitle-box');
+                let cls = 'speaker-guio';
+                if (speaker === 'BRICIO') cls = 'speaker-bricio';
+                else if (speaker === 'TOTO') cls = 'speaker-toto';
+                else if (speaker === 'NINO') cls = 'speaker-nino';
+                else if (speaker === 'ARTHUR') cls = 'speaker-arthur';
+                else if (speaker === 'SISTEMA') cls = 'speaker-system';
+                else cls = 'speaker-npc';
+                box.innerHTML = '<span class="' + cls + '">' + speaker + ':</span> ' + text;
+                box.style.display = 'block';
+                subtitleTimer = sec || 4.0;
+            }
+
+            function startCutscene(lines, badge, focusX, focusY, onComplete) {
+                const list = Array.isArray(lines) && lines.length ? lines : [{ speaker: 'GUIO', text: 'In movimento.' }];
+                cutscene.active = true; cutscene.lines = list; cutscene.index = 0; cutscene.elapsed = 0;
+                cutscene.orbitAngle = 0.45; cutscene.focusX = focusX; cutscene.focusY = focusY; cutscene.onComplete = onComplete || null;
+                gameState = 'cutscene'; fireHeld = false;
+                document.getElementById('cutscene-badge').textContent = badge || 'FILMATO • GTA PUGS';
+                document.getElementById('cutscene-layer').classList.add('active');
+                document.getElementById('hud-layer').classList.add('cutscene-hide');
+                document.getElementById('start-pill').classList.add('hidden');
+                syncCutsceneCaption(); updateTouchPill();
+            }
+
+            function syncCutsceneCaption() {
+                const item = cutscene.lines[cutscene.index] || { speaker: 'SISTEMA', text: '' };
+                document.getElementById('cutscene-speaker').textContent = item.speaker;
+                document.getElementById('cutscene-line').textContent = item.text;
+                document.getElementById('cutscene-progress-fill').style.width = (((cutscene.index + 1) / cutscene.lines.length) * 100) + '%';
+            }
+
+            function finishCutscene() {
+                const cb = cutscene.onComplete;
+                cutscene.active = false; cutscene.onComplete = null;
+                document.getElementById('cutscene-layer').classList.remove('active');
+                document.getElementById('hud-layer').classList.remove('cutscene-hide');
+                updateTouchPill();
+                if (typeof cb === 'function') cb();
+            }
+
+            window.GTA_PUGS_CUTSCENE_TAP = function () {
+                if (!cutscene.active) return;
+                unlockAudio(); cutscene.index++; cutscene.elapsed = 0;
+                if (cutscene.index >= cutscene.lines.length) finishCutscene();
+                else syncCutsceneCaption();
+            };
+
+            window.GTA_PUGS_SKIP_CUTSCENE = function () {
+                if (!cutscene.active) return;
+                unlockAudio(); finishCutscene();
+            };
+
+            function openChapterCard(chapterNum, missionTitle, isCampaignEnd) {
+                const roman = CHAPTER_ROMAN[chapterNum] || ('CAPITOLO ' + chapterNum);
+                const meta = CHAPTER_META[chapterNum] || { label: 'GTA PUGS' };
+                gameState = 'chapter_card';
+                document.getElementById('chapter-card-sub').textContent = isCampaignEnd
+                    ? 'CAMPAGNA COMPLETA • 36/36 MISSIONI'
+                    : 'CAMPAGNA DEFINITIVA • COMPLETATO';
+                document.getElementById('chapter-card-roman').textContent = roman;
+                document.getElementById('chapter-card-title').textContent = isCampaignEnd
+                    ? 'SAN ANDREAS PUGS — GIOCO LIBERO SBLOCCATO'
+                    : meta.label;
+                document.getElementById('chapter-card-desc').textContent = isCampaignEnd
+                    ? 'Hai completato tutte le 36 missioni! Ora puoi giocare liberamente in tutta la città con mini-eventi, veicoli e crew completa.'
+                    : 'Completata la 6ª missione (' + missionTitle + '). Tutti i 6 colpi del capitolo sono archiviati.';
+                document.getElementById('chapter-card-stats').textContent = 'BOTTINO TOTALE: $' + cashTotal.toLocaleString();
+                document.getElementById('btn-card-next').style.display = isCampaignEnd ? 'none' : 'inline-block';
+                document.getElementById('btn-card-freeroam').style.display = isCampaignEnd ? 'inline-block' : 'none';
+                document.getElementById('chapter-card-layer').classList.add('open');
+                document.getElementById('start-pill').classList.add('hidden');
+            }
+
+            window.GTA_PUGS_CHAPTER_CARD_CONTINUE = function () {
+                document.getElementById('chapter-card-layer').classList.remove('open');
+                if (campaignCompleted) {
+                    window.GTA_PUGS_ENTER_FREEROAM();
+                    return;
+                }
+                currentMissionIndex = (currentMissionIndex + 1) % MISSIONS.length;
+                window.GTA_PUGS_START('CHAPTER_NEXT');
+            };
+
+            function spawnFreeRoamEvent() {
+                const templates = [
+                    { type: 'heist', title: 'COLPO LAMPO: BANCA SUD', x: 645, y: 615, reward: 85000 },
+                    { type: 'convoy', title: 'CONVOGLIO ARCIEST', x: 1572, y: 715, reward: 110000 },
+                    { type: 'clash', title: 'SCONTRO VALCENTRO', x: 985, y: 715, reward: 95000 }
+                ];
+                const pick = templates[Math.floor(Math.random() * templates.length)];
+                freeRoamEvent = { id: Date.now(), type: pick.type, title: pick.title, x: pick.x, y: pick.y, reward: pick.reward, progress: 0 };
+                const factions = getAllowedFactionsForDistrict(getDistrictAt(pick.x, pick.y), 5);
+                spawnEnemy(pick.x - 95, pick.y + 70, factions[0], true);
+                spawnEnemy(pick.x + 95, pick.y + 70, factions[factions.length - 1], false);
+                setSubtitle('SISTEMA', 'Nuovo evento Free Roam: ' + pick.title + '!', 4.0);
+            }
+
+            window.GTA_PUGS_ENTER_FREEROAM = function () {
+                unlockAudio();
+                closeAllModals();
+                document.getElementById('chapter-card-layer').classList.remove('open');
+                document.getElementById('end-banner').classList.remove('open');
+                document.getElementById('start-pill').classList.add('hidden');
+                freeRoamActive = true;
+                gameState = 'freeroam';
+                arthur.active = true;
+                guio.hp = guio.maxHp;
+                guio.armor = 100;
+                car.vx = 0; car.vy = 0; car.speed = 0;
+                resolveSolidUnstuck(guio, 13);
+                resolveSolidUnstuck(car, 22);
+                spawnFreeRoamEvent();
+                updateHud();
+                syncControlDeck();
+                document.getElementById('district-tag').textContent = 'GIOCO LIBERO • ' + getDistrictAt(guio.x, guio.y);
+                document.getElementById('objective-banner').textContent = 'FREE ROAM • ' + (freeRoamEvent ? freeRoamEvent.title : 'Esplora la città');
+                setSubtitle('GUIO', 'Gioco libero attivo! Crew completa, eventi e veicoli senza limiti.', 4.2);
+                updateTouchPill();
+            };
+
+            function buildCharacterMesh(shirtHex, pantsHex, styleType) {
+                const g = new THREE.Group();
+                const skinMat = new THREE.MeshLambertMaterial({ color: 0xc68642 });
+                const legs = new THREE.Mesh(new THREE.BoxGeometry(8, 11, 5), new THREE.MeshLambertMaterial({ color: pantsHex }));
+                legs.position.y = 5.5; g.add(legs);
+                const torso = new THREE.Mesh(new THREE.BoxGeometry(10, 11, 6), new THREE.MeshLambertMaterial({ color: shirtHex }));
+                torso.position.y = 16.5; g.add(torso);
+                const head = new THREE.Mesh(new THREE.BoxGeometry(6.5, 6.5, 6.5), skinMat);
+                head.position.y = 25.5; g.add(head);
+                if (styleType === 'guio') {
+                    const cap = new THREE.Mesh(new THREE.BoxGeometry(7, 2.5, 7.5), new THREE.MeshLambertMaterial({ color: 0x111111 }));
+                    cap.position.set(0, 29, 0.5); g.add(cap);
+                } else if (styleType === 'arthur') {
+                    const shades = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2, 2), new THREE.MeshBasicMaterial({ color: 0x8e44ad }));
+                    shades.position.set(0, 26, 2.6); g.add(shades);
+                }
+                return g;
+            }
+
+            function buildCarMesh(bodyHex, trimHex, isPolice) {
+                const g = new THREE.Group();
+                const chassis = new THREE.Mesh(new THREE.BoxGeometry(54, 10, 28), new THREE.MeshLambertMaterial({ color: bodyHex }));
+                chassis.position.y = 7; g.add(chassis);
+                const cabin = new THREE.Mesh(new THREE.BoxGeometry(28, 8, 24), new THREE.MeshLambertMaterial({ color: isPolice ? 0xffffff : trimHex }));
+                cabin.position.set(-2, 15.5, 0); g.add(cabin);
+                if (isPolice) {
+                    const barMat = new THREE.MeshBasicMaterial({ color: 0x3498db });
+                    const lightbar = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 14), barMat);
+                    lightbar.position.set(-2, 20.5, 0); g.add(lightbar);
+                    sirenLights.push(barMat);
+                }
+                return g;
+            }
+
+            function rebuildBeacons() {
+                if (!use3D || !scene) return;
+                beaconGroups.forEach(function (g) { scene.remove(g); });
+                beaconGroups = [];
+                const m = getMission();
+                ['primary', 'secondary', 'extraction'].forEach(function (key) {
+                    const sp = m.spots[key]; if (!sp) return;
+                    const g = new THREE.Group();
+                    const visualR = Math.min(sp.radius * 0.55, 56);
+                    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(visualR * 0.85, visualR * 0.85, 48, 24, 1, true), new THREE.MeshBasicMaterial({ color: sp.color, transparent: true, opacity: 0.36, side: THREE.DoubleSide }));
+                    cyl.position.y = 24; g.add(cyl);
+                    const ring = new THREE.Mesh(new THREE.RingGeometry(visualR * 0.72, visualR * 0.96, 28), new THREE.MeshBasicMaterial({ color: sp.color, side: THREE.DoubleSide }));
+                    ring.rotation.x = -Math.PI / 2; ring.position.y = 1.8; g.add(ring);
+                    const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(9, 0), new THREE.MeshBasicMaterial({ color: sp.color }));
+                    diamond.position.y = 58; g.add(diamond);
+                    g.position.set(sp.x - WORLD_W / 2, 0, sp.y - WORLD_H / 2);
+                    g.userData.diamond = diamond;
+                    scene.add(g); beaconGroups.push(g);
+                });
+            }
+
+            function rebuildPickups3D() {
+                if (!use3D || !scene) return;
+                pickupMeshes.forEach(function (m) { scene.remove(m); });
+                pickupMeshes = [];
+                pickups.forEach(function (pk) {
+                    const mesh = new THREE.Mesh(new THREE.BoxGeometry(12, 12, 12), new THREE.MeshBasicMaterial({ color: pk.type === 'armor' ? 0x5dade2 : 0x2ecc71 }));
+                    mesh.position.set(pk.x - WORLD_W / 2, 14, pk.y - WORLD_H / 2);
+                    scene.add(mesh); pickupMeshes.push(mesh);
+                });
+            }
+
+            function initThreeScene() {
+                try {
+                    if (typeof THREE === 'undefined') { use3D = false; fallbackCanvas.style.display = 'block'; return false; }
+                    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
+                    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                    renderer.setClearColor(0x1b2d3e, 1);
+                    threeContainer.innerHTML = ''; threeContainer.appendChild(renderer.domElement);
+
+                    scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x21364a, 0.00072);
+                    camera3D = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 1, 2200);
+                    scene.add(new THREE.HemisphereLight(0xb8d8f8, 0x1a222b, 1.25));
+                    const sun = new THREE.DirectionalLight(0xffe0b2, 1.15); sun.position.set(-400, 480, 300); scene.add(sun);
+
+                    const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_H), new THREE.MeshLambertMaterial({ color: 0x2c363f }));
+                    ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+                    const roadMat = new THREE.MeshLambertMaterial({ color: 0x1e2226 });
+                    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xd4ac0d });
+                    roads.forEach(function (r) {
+                        const m = new THREE.Mesh(new THREE.BoxGeometry(r.w, 1.2, r.h), roadMat);
+                        m.position.set(r.x + r.w / 2 - WORLD_W / 2, 0.6, r.y + r.h / 2 - WORLD_H / 2); scene.add(m);
+                        const isHoriz = r.w > r.h;
+                        const stripe = new THREE.Mesh(new THREE.BoxGeometry(isHoriz ? r.w : 3, 1.4, isHoriz ? 3 : r.h), stripeMat);
+                        stripe.position.set(m.position.x, 0.75, m.position.z); scene.add(stripe);
+                    });
+
+                    buildings.forEach(function (b) {
+                        const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h3d, b.h), new THREE.MeshLambertMaterial({ color: b.color }));
+                        m.position.set(b.x + b.w / 2 - WORLD_W / 2, b.h3d / 2, b.y + b.h / 2 - WORLD_H / 2); scene.add(m);
+                    });
+
+                    carMesh = buildCarMesh(0x14171c, 0xd4af37, false); scene.add(carMesh);
+                    guioMesh = buildCharacterMesh(0xf5f6fa, 0x2471a3, 'guio'); scene.add(guioMesh);
+                    arthurMesh = buildCharacterMesh(0x8e44ad, 0x1c2833, 'arthur'); scene.add(arthurMesh);
+
+                    crewMeshes = [];
+                    crew.forEach(function (cr) { const mesh = buildCharacterMesh(cr.color, 0x1c2833, 'crew'); scene.add(mesh); crewMeshes.push(mesh); });
+                    rebuildBeacons();
+                    use3D = true; fallbackCanvas.style.display = 'none';
+                    setStatusText('3D SA • 36 Missioni + Free Roam');
+                    return true;
+                } catch (_) {
+                    use3D = false; fallbackCanvas.style.display = 'block';
+                    setStatusText('2D-SA • 36 Missioni + Free Roam');
+                    return false;
+                }
+            }
+
+            function syncEnemyMeshes() {
+                if (!use3D || !scene) return;
+                while (enemyMeshes.length > enemies.length) scene.remove(enemyMeshes.pop());
+                while (enemyMeshes.length < enemies.length) {
+                    const e = enemies[enemyMeshes.length];
+                    let mesh;
+                    if (e.isPatrolCar) mesh = buildCarMesh(0x1b2631, 0xffffff, true);
+                    else if (e.faction === 'MAFIA CINESE') mesh = buildCharacterMesh(0xc0392b, 0x1c1c1c, 'enemy');
+                    else if (e.faction === 'MAFIA RUSSA') mesh = buildCharacterMesh(0x2874a6, 0x1b2631, 'enemy');
+                    else if (e.faction === 'SWAT') mesh = buildCharacterMesh(0x17202a, 0x0b0e12, 'swat');
+                    else mesh = buildCharacterMesh(0x1f618d, 0x154360, 'police');
+                    scene.add(mesh); enemyMeshes.push(mesh);
+                }
+            }
+
+            function syncBulletMeshes() {
+                if (!use3D || !scene) return;
+                while (bulletMeshes.length > bullets.length) scene.remove(bulletMeshes.pop());
+                while (bulletMeshes.length < bullets.length) {
+                    const mesh = new THREE.Mesh(new THREE.SphereGeometry(3.2, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffeaa7 }));
+                    scene.add(mesh); bulletMeshes.push(mesh);
+                }
+            }
+
+            function spawnEnemy(x, y, faction, isPatrolCar) {
+                const m = getMission();
+                const districtFactions = freeRoamActive
+                    ? getAllowedFactionsForDistrict(getDistrictAt(x, y), 5)
+                    : (m.allowedFactions || ['POLIZIA', 'SWAT']);
+                const safeFaction = (districtFactions.indexOf(faction) >= 0) ? faction : districtFactions[0];
+                enemies.push({
+                    x: x, y: y, angle: 0,
+                    hp: isPatrolCar ? 135 : (safeFaction === 'SWAT' ? 105 : 75),
+                    faction: safeFaction, isPatrolCar: !!isPatrolCar, fireCd: 0.7 + Math.random() * 0.8
+                });
+            }
+
+            function loadMissionWorld(index) {
+                freeRoamActive = false;
+                freeRoamEvent = null;
+                currentMissionIndex = Math.max(0, Math.min(MISSIONS.length - 1, index));
+                const m = getMission();
+                selectedMissionTabChapter = m.chapter;
+
+                missionPhase = 0; wanted = 1; secondaryProgress = 0; phaseKills = 0;
+                bullets = []; enemies = []; camYawOffset = 0; camPitchOffset = 0;
+
+                const parts = (m.clock || '02:40').split(':');
+                gameMinutes = (parseInt(parts[0], 10) || 2) * 60 + (parseInt(parts[1], 10) || 40);
+
+                guio.x = m.spawn.guioX; guio.y = m.spawn.guioY; guio.hp = 100; guio.armor = 100; guio.inCar = false; guio.fireCd = 0;
+                crew[0].x = guio.x - 30; crew[0].y = guio.y - 25; crew[0].fireCd = 0;
+                crew[1].x = guio.x - 30; crew[1].y = guio.y + 25; crew[1].fireCd = 0;
+                crew[2].x = guio.x + 35; crew[2].y = guio.y - 25; crew[2].fireCd = 0;
+
+                arthur.active = !!m.includeArthur;
+                arthur.x = m.spots.primary.x; arthur.y = m.spots.primary.y - 12; arthur.fireCd = 0;
+
+                car.x = m.spawn.carX; car.y = m.spawn.carY; car.angle = 0; car.vx = 0; car.vy = 0; car.speed = 0; car.steerAngle = 0;
+
+                pickups = (m.pickups || []).map(function (p) { return { type: p.type, x: p.x, y: p.y, active: true }; });
+                rebuildPickups3D(); rebuildBeacons();
+
+                (m.initialEnemies || []).forEach(function (e) { spawnEnemy(e.x, e.y, e.faction, e.isPatrolCar); });
+
+                document.getElementById('district-tag').textContent = CHAPTER_ROMAN[m.chapter] + ' • ' + m.district;
+                document.getElementById('start-pill-label').textContent = m.title.toUpperCase();
+                document.getElementById('objective-banner').textContent = '1/3 ' + m.spots.primary.label;
+                document.getElementById('end-banner').classList.remove('open');
+                document.getElementById('chapter-card-layer').classList.remove('open');
+                syncControlDeck(); updateHud();
+            }
+
+            function syncControlDeck() {
+                const footEl = document.getElementById('foot-controls');
+                const driveEl = document.getElementById('drive-controls');
+                const teleEl = document.getElementById('drive-telemetry');
+                const steerGroup = document.getElementById('drive-buttons-group');
+                const stickPad = document.getElementById('drive-stick-pad');
+                const modeBtn = document.getElementById('btn-steer-mode');
+
+                if (guio.inCar) { footEl.classList.add('hidden'); driveEl.classList.add('active'); teleEl.classList.add('active'); }
+                else { footEl.classList.remove('hidden'); driveEl.classList.remove('active'); teleEl.classList.remove('active'); driveInput.left = false; driveInput.right = false; driveInput.gas = false; driveInput.brake = false; }
+
+                if (driveInput.useStick) { steerGroup.style.display = 'none'; stickPad.classList.add('active'); modeBtn.classList.add('stick-on'); modeBtn.textContent = 'TASTI'; }
+                else { steerGroup.style.display = 'flex'; stickPad.classList.remove('active'); modeBtn.classList.remove('stick-on'); modeBtn.textContent = 'STICK'; }
+            }
+
+            function closeAllModals() {
+                activeModal = null;
+                document.getElementById('map-modal').classList.remove('open');
+                document.getElementById('missions-modal').classList.remove('open');
+                document.getElementById('builder-modal').classList.remove('open');
+            }
+
+            function renderMissionsModal() {
+                const tabs = document.getElementById('chapter-tabs');
+                tabs.innerHTML = '';
+                for (let ch = 1; ch <= 6; ch++) {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'ch-tab' + (selectedMissionTabChapter === ch ? ' active' : '');
+                    b.textContent = CHAPTER_ROMAN[ch];
+                    b.onclick = (function (c) {
+                        return function () { selectedMissionTabChapter = c; renderMissionsModal(); };
+                    })(ch);
+                    tabs.appendChild(b);
+                }
+
+                const list = document.getElementById('missions-list');
+                list.innerHTML = '';
+                MISSIONS.forEach(function (m, idx) {
+                    if (m.chapter !== selectedMissionTabChapter) return;
+                    const card = document.createElement('div');
+                    card.className = 'mission-card';
+                    card.innerHTML =
+                        '<div class="mission-card-top"><span class="mission-card-title">' + m.title + '</span><span class="mission-card-reward">+$' + m.reward.toLocaleString() + '</span></div>' +
+                        '<div class="mission-card-meta">' + m.district + ' • Arthur: ' + (m.includeArthur ? 'SI' : 'NO') + ' • ' + m.allowedFactions.join(', ') + '</div>' +
+                        '<div class="mission-card-desc">' + m.description + '</div>';
+                    const btn = document.createElement('button');
+                    btn.type = 'button'; btn.className = 'mission-card-btn'; btn.textContent = 'AVVIA MISSIONE';
+                    btn.onclick = function () { closeAllModals(); currentMissionIndex = idx; window.GTA_PUGS_START('SELECT'); };
+                    card.appendChild(btn); list.appendChild(card);
+                });
+            }
+
+            window.GTA_PUGS_UI = function (action) {
+                unlockAudio();
+                if (action === 'CLOSE') { closeAllModals(); return; }
+                closeAllModals();
+                if (action === 'MISSIONS') { activeModal = 'missions'; renderMissionsModal(); document.getElementById('missions-modal').classList.add('open'); }
+                else if (action === 'BUILDER') {
+                    activeModal = 'builder';
+                    document.getElementById('builder-json').value = JSON.stringify(getMission(), null, 2);
+                    document.getElementById('builder-status').textContent = 'JSON caricato: ' + getMission().id;
+                    document.getElementById('builder-modal').classList.add('open');
+                }
+            };
+
+            window.GTA_PUGS_BUILDER = function (action) {
+                const ta = document.getElementById('builder-json');
+                const st = document.getElementById('builder-status');
+                if (action === 'TEMPLATE') { ta.value = JSON.stringify(Object.assign({}, MISSIONS[0], { id: 'custom_colpo', title: 'CAPITOLO I • Custom Colpo' }), null, 2); st.textContent = 'Template inserito.'; }
+                else if (action === 'EXPORT') { ta.value = JSON.stringify(getMission(), null, 2); st.textContent = 'Esportata missione attiva.'; }
+                else if (action === 'COPY') { try { ta.focus(); ta.select(); document.execCommand('copy'); st.textContent = 'JSON copiato.'; } catch (_) { st.textContent = 'Copia manuale.'; } }
+                else if (action === 'IMPORT') {
+                    try {
+                        const parsed = JSON.parse(ta.value);
+                        if (!parsed || !parsed.spots || !parsed.spots.primary || !parsed.spots.secondary || !parsed.spots.extraction) { st.textContent = 'Errore: servono spots.'; return; }
+                        MISSIONS.push(parsed); currentMissionIndex = MISSIONS.length - 1; closeAllModals(); window.GTA_PUGS_START('BUILDER');
+                    } catch (err) { st.textContent = 'JSON non valido.'; }
+                }
+            };
+
+            window.GTA_PUGS_CAM = function () {
+                unlockAudio(); camPreset = (camPreset + 1) % 3; camYawOffset = 0; camPitchOffset = 0;
+                setSubtitle('SISTEMA', ['VISUALE SPALLA SA', 'VISUALE CINEMA', 'VISUALE ALTA'][camPreset], 1.8);
+            };
+
+            window.GTA_PUGS_START = function () {
+                try {
+                    const now = Date.now();
+                    if (now < startLockUntil) return;
+                    startLockUntil = now + 240;
+                    unlockAudio(); closeAllModals();
+                    loadMissionWorld(currentMissionIndex);
+                    const m = getMission();
+                    startCutscene(m.cutscenes.intro, 'FILMATO 1/4 • ' + CHAPTER_ROMAN[m.chapter], m.spawn.guioX + 40, m.spawn.guioY, function () {
+                        gameState = 'playing';
+                        setSubtitle('GUIO', 'Vai a ' + m.spots.primary.label + '.', 3.8);
+                    });
+                } catch (_) {}
+            };
+
+            window.GTA_PUGS_NEXT = function () {
+                if (currentMissionIndex >= MISSIONS.length - 1) {
+                    window.GTA_PUGS_ENTER_FREEROAM();
+                    return;
+                }
+                currentMissionIndex = (currentMissionIndex + 1) % MISSIONS.length;
+                window.GTA_PUGS_START('NEXT');
+            };
+
+            function openMap() { unlockAudio(); closeAllModals(); activeModal = 'map'; document.getElementById('map-modal').classList.add('open'); drawWorldMap(); }
+            function closeMap() { closeAllModals(); }
+            function syncTagButtons() {
+                document.getElementById('btn-toggle-labels').classList.toggle('active', showLabels);
+                document.getElementById('btn-hud-tag').classList.toggle('tag-off', !showLabels);
+            }
+
+            window.GTA_PUGS_MAP = function (action) {
+                unlockAudio();
+                if (action === 'OPEN') { openMap(); return; }
+                if (action === 'CLOSE') { closeMap(); return; }
+                if (action === 'ZOOM_IN') mapView.zoom = Math.min(2.6, +(mapView.zoom + 0.25).toFixed(2));
+                else if (action === 'ZOOM_OUT') mapView.zoom = Math.max(0.85, +(mapView.zoom - 0.25).toFixed(2));
+                else if (action === 'CENTER') { mapView.zoom = 1; mapView.panX = 0; mapView.panY = 0; }
+                else if (action === 'PIN') { pinMode = !pinMode; document.getElementById('btn-pin-mode').classList.toggle('active', pinMode); }
+                else if (action === 'TAG') { showLabels = !showLabels; syncTagButtons(); }
+                if (activeModal === 'map') drawWorldMap();
+            };
+
+            function updateHud() {
+                document.getElementById('money-display').textContent = '$' + String(Math.max(0, Math.floor(cashTotal))).padStart(8, '0');
+                document.getElementById('health-bar-fill').style.width = Math.max(0, (guio.hp / guio.maxHp) * 100) + '%';
+                document.getElementById('armor-bar-fill').style.width = Math.max(0, guio.armor) + '%';
+                document.getElementById('wanted-stars').textContent = '★'.repeat(wanted) + '☆'.repeat(Math.max(0, 5 - wanted));
+                document.getElementById('sa-ammo-text').textContent = guio.inCar ? 'DRIVE-BY' : '9MM ∞';
+            }
+
+            function getMoveInput() {
+                let ix = joy.dx, iy = joy.dy;
+                if (keys['ArrowLeft'] || keys['KeyA']) ix -= 1;
+                if (keys['ArrowRight'] || keys['KeyD']) ix += 1;
+                if (keys['ArrowUp'] || keys['KeyW']) iy -= 1;
+                if (keys['ArrowDown'] || keys['KeyS']) iy += 1;
+                const mag = Math.hypot(ix, iy);
+                if (mag > 1) { ix /= mag; iy /= mag; }
+                return { x: ix, y: iy };
+            }
+
+            function fireGuio() {
+                if (gameState !== 'playing' && gameState !== 'freeroam') return;
+                if (guio.fireCd > 0) return;
+                let target = null, bestDist = guio.inCar ? 340 : 390;
+                for (let i = 0; i < enemies.length; i++) {
+                    const d = Math.hypot(enemies[i].x - guio.x, enemies[i].y - guio.y);
+                    if (d < bestDist) { bestDist = d; target = enemies[i]; }
+                }
+                const angle = target ? Math.atan2(target.y - guio.y, target.x - guio.x) : (guio.inCar ? car.angle : guio.angle);
+                if (!guio.inCar) guio.angle = angle;
+                bullets.push({ x: guio.x + Math.cos(angle) * 18, y: guio.y + Math.sin(angle) * 18, vx: Math.cos(angle) * 610, vy: Math.sin(angle) * 610, owner: 'player', dmg: guio.inCar ? 26 : 34, life: 0.75 });
+                guio.fireCd = guio.inCar ? 0.25 : 0.19;
+                playTone(215, 0.06, 'sawtooth', 0.03);
+            }
+
+            function triggerPhase1Cutscene() {
+                if (missionPhase !== 0 || freeRoamActive) return;
+                const m = getMission();
+                wanted = 3; updateHud(); playTone(680, 0.22, 'square', 0.03);
+                startCutscene(m.cutscenes.phase1, 'FILMATO 2/4 • ' + CHAPTER_ROMAN[m.chapter], m.spots.secondary.x, m.spots.secondary.y, function () {
+                    missionPhase = 1; gameState = 'playing';
+                    if (m.arthurJoinsOnPhase1) { arthur.active = true; arthur.x = guio.x + 30; arthur.y = guio.y + 24; }
+                    (m.ambushEnemies || []).forEach(function (e) { spawnEnemy(e.x, e.y, e.faction, e.isPatrolCar); });
+                    setSubtitle('GUIO', m.phase2Mode === 'vault' ? 'Entra in ' + m.spots.secondary.label + '!' : 'Respingi l\'imboscata!', 3.8);
+                });
+            }
+
+            function triggerPhase2Cutscene() {
+                if (missionPhase !== 1 || freeRoamActive) return;
+                const m = getMission();
+                missionPhase = 2; wanted = 4; updateHud(); playTone(880, 0.22, 'triangle', 0.038);
+                startCutscene(m.cutscenes.phase2, 'FILMATO 3/4 • ESTRAZIONE', car.x, car.y, function () {
+                    gameState = 'playing';
+                    setSubtitle('GUIO', 'Raggiungi ' + m.spots.extraction.label + '!', 3.8);
+                });
+            }
+
+            function triggerOutroCutscene() {
+                const m = getMission();
+                cashTotal += (m.reward || 150000); updateHud(); playTone(587, 0.26, 'triangle', 0.04);
+                startCutscene(m.cutscenes.outro, 'FILMATO 4/4 • ' + CHAPTER_ROMAN[m.chapter], m.spots.extraction.x, m.spots.extraction.y, function () {
+                    guio.inCar = false; syncControlDeck();
+                    if (m.isCampaignFinale) {
+                        campaignCompleted = true;
+                        openChapterCard(m.chapter, m.title, true);
+                    } else if (m.isChapterFinale) {
+                        openChapterCard(m.chapter, m.title, false);
+                    } else {
+                        gameState = 'won';
+                        document.getElementById('end-title').textContent = 'MISSIONE SUPERATA!';
+                        document.getElementById('end-respect').textContent = CHAPTER_ROMAN[m.chapter] + ' • RISPETTO + | +$' + m.reward.toLocaleString();
+                        document.getElementById('end-desc').textContent = m.title;
+                        document.getElementById('end-banner').classList.add('open');
+                        document.getElementById('start-pill').classList.remove('hidden');
+                        document.getElementById('btn-start').textContent = 'RIGIOCA';
+                    }
+                });
+            }
+
+            function handleFootAction() {
+                if (gameState !== 'playing' && gameState !== 'freeroam') return;
+                if (freeRoamActive && freeRoamEvent) {
+                    const dEv = Math.hypot(guio.x - freeRoamEvent.x, guio.y - freeRoamEvent.y);
+                    if (dEv < 120) {
+                        freeRoamEvent.progress = Math.min(100, freeRoamEvent.progress + 45);
+                        playTone(620, 0.12, 'triangle', 0.035);
+                        if (freeRoamEvent.progress >= 100) {
+                            cashTotal += freeRoamEvent.reward;
+                            updateHud();
+                            setSubtitle('SISTEMA', freeRoamEvent.title + ' completato! +$' + freeRoamEvent.reward.toLocaleString(), 3.8);
+                            freeRoamEvent = null;
+                            freeRoamEventCd = 5;
+                        }
+                        return;
+                    }
+                }
+                const m = getMission();
+                const vaultRadius = Math.max(m.spots.secondary.radius + 34, 122);
+                if (!freeRoamActive && missionPhase === 0 && Math.hypot(guio.x - m.spots.primary.x, guio.y - m.spots.primary.y) < m.spots.primary.radius + 68) { triggerPhase1Cutscene(); return; }
+                if (!freeRoamActive && missionPhase === 1 && m.phase2Mode === 'vault' && Math.hypot(guio.x - m.spots.secondary.x, guio.y - m.spots.secondary.y) < vaultRadius) {
+                    secondaryProgress = Math.min(100, secondaryProgress + 40);
+                    playTone(520, 0.12, 'triangle', 0.035);
+                    if (secondaryProgress >= 100) triggerPhase2Cutscene();
+                    return;
+                }
+                toggleCar();
+            }
+
+            function toggleCar() {
+                if (gameState !== 'playing' && gameState !== 'freeroam') return;
+                if (guio.inCar) {
+                    guio.inCar = false; car.speed *= 0.35; car.vx *= 0.35; car.vy *= 0.35;
+                    guio.x = car.x - Math.cos(car.angle) * 36; guio.y = car.y - Math.sin(car.angle) * 36;
+                    resolveSolidUnstuck(guio, 12);
+                    setSubtitle('SISTEMA', 'Sei sceso dall\'auto.', 2);
+                } else if (Math.hypot(guio.x - car.x, guio.y - car.y) < 96) {
+                    guio.inCar = true; playTone(130, 0.14, 'triangle', 0.035);
+                    setSubtitle('TOTO', 'Al volante! Puntiamo all\'obiettivo.', 2.8);
+                } else { setSubtitle('SISTEMA', 'Avvicinati all\'AUTO dei Pugs.', 2); }
+                syncControlDeck();
+            }
+
+            function finishLoss(reason) {
+                if (freeRoamActive) {
+                    guio.hp = guio.maxHp;
+                    guio.armor = 100;
+                    guio.inCar = false;
+                    wanted = 1;
+                    resolveSolidUnstuck(guio, 13);
+                    syncControlDeck();
+                    updateHud();
+                    setSubtitle('SISTEMA', 'Rianimato in Gioco Libero! ' + reason, 3.8);
+                    return;
+                }
+                gameState = 'lost'; guio.inCar = false; syncControlDeck();
+                document.getElementById('end-title').textContent = 'ARRESTATO / K.O.';
+                document.getElementById('end-respect').textContent = 'MISSIONE INTERROTTA';
+                document.getElementById('end-desc').textContent = reason;
+                document.getElementById('end-banner').classList.add('open');
+                document.getElementById('start-pill').classList.remove('hidden');
+                document.getElementById('btn-start').textContent = 'RIGIOCA';
+            }
+
+            function updateCarPhysics(dt) {
+                let steerCmd = 0;
+                if (driveInput.useStick && driveStick.active) steerCmd = driveStick.dx;
+                else { if (driveInput.left) steerCmd -= 1; if (driveInput.right) steerCmd += 1; }
+                if (keys['ArrowLeft'] || keys['KeyA']) steerCmd -= 1;
+                if (keys['ArrowRight'] || keys['KeyD']) steerCmd += 1;
+                steerCmd = Math.max(-1, Math.min(1, steerCmd));
+
+                let throttle = 0, reverseCmd = 0;
+                if (driveInput.useStick && driveStick.active) { if (driveStick.dy < -0.15) throttle = Math.min(1, -driveStick.dy); if (driveStick.dy > 0.2) reverseCmd = Math.min(1, driveStick.dy); }
+                if (driveInput.gas || keys['ArrowUp'] || keys['KeyW']) throttle = 1;
+                if (driveInput.brake || keys['ArrowDown'] || keys['KeyS']) reverseCmd = 1;
+
+                car.steerAngle += (steerCmd * 34 - car.steerAngle) * Math.min(1, dt * 14);
+                const fx = Math.cos(car.angle), fy = Math.sin(car.angle), rx = -fy, ry = fx;
+                let fs = car.vx * fx + car.vy * fy, ls = car.vx * rx + car.vy * ry;
+
+                if (throttle > 0) fs += throttle * 660 * (Math.abs(fs) > 220 ? 1.15 : 1.0) * dt;
+                if (reverseCmd > 0) fs -= reverseCmd * (fs > 45 ? 920 : 460) * dt;
+                if (throttle === 0 && reverseCmd === 0) fs *= Math.pow(0.45, dt);
+                fs = Math.max(-165, Math.min(415, fs));
+
+                if (Math.abs(steerCmd) > 0.04) {
+                    const sf = Math.min(1, Math.abs(fs) / 75);
+                    car.angle += steerCmd * (0.35 + 0.65 * sf) * 3.25 * (fs >= -15 ? 1 : -1) * dt;
+                }
+                ls *= Math.exp(-(Math.abs(steerCmd) > 0.6 && Math.abs(fs) > 190 ? 4.2 : 8.5) * dt);
+
+                const nfx = Math.cos(car.angle), nfy = Math.sin(car.angle);
+                car.vx = nfx * fs + (-nfy) * ls; car.vy = nfy * fs + nfx * ls; car.speed = fs;
+
+                const nx = Math.max(30, Math.min(WORLD_W - 30, car.x + car.vx * dt));
+                const ny = Math.max(30, Math.min(WORLD_H - 30, car.y + car.vy * dt));
+                if (!collidesBuilding(nx, ny, 22)) { car.x = nx; car.y = ny; }
+                else { car.vx *= -0.35; car.vy *= -0.35; resolveSolidUnstuck(car, 20); }
+
+                guio.x = car.x; guio.y = car.y; guio.angle = car.angle;
+                for (let i = 0; i < crew.length; i++) { crew[i].x = car.x - Math.cos(car.angle) * (i + 1) * 20; crew[i].y = car.y - Math.sin(car.angle) * (i + 1) * 20; }
+                document.getElementById('speed-readout').textContent = Math.round(Math.abs(car.speed) * 0.34) + ' KM/H';
+                document.getElementById('steer-readout').textContent = Math.round(car.steerAngle) + '°';
+            }
+
+            function updateNavArrow() {
+                const arrow = document.getElementById('nav-arrow');
+                if (gameState !== 'playing' && !(freeRoamActive && freeRoamEvent)) { arrow.classList.remove('active'); return; }
+                const sp = getActiveSpot();
+                const distM = Math.max(1, Math.round(Math.hypot(sp.x - guio.x, sp.y - guio.y) / 10));
+                const ang = (Math.atan2(sp.y - guio.y, sp.x - guio.x) * 180 / Math.PI) + 90;
+                arrow.style.transform = 'translateX(-50%) rotate(' + ang.toFixed(0) + 'deg)';
+                arrow.textContent = '▲ ' + distM + 'm'; arrow.classList.add('active');
+            }
+
+            function update(dt) {
+                sirenPhase += dt * 7.5;
+                gameMinutes = (gameMinutes + dt * 1.2) % (24 * 60);
+                document.getElementById('sa-clock').textContent = String(Math.floor(gameMinutes / 60)).padStart(2, '0') + ':' + String(Math.floor(gameMinutes % 60)).padStart(2, '0');
+                updateAudio(dt);
+
+                if (subtitleTimer > 0) { subtitleTimer -= dt; if (subtitleTimer <= 0) document.getElementById('subtitle-box').style.display = 'none'; }
+
+                pickups.forEach(function (pk, idx) {
+                    const m = pickupMeshes[idx];
+                    if (m) { m.visible = pk.active; m.rotation.y += dt * 2.6; m.position.y = 13 + Math.sin(sirenPhase * 0.7) * 2.5; }
+                });
+
+                if (cutscene.active) {
+                    cutscene.orbitAngle += dt * 0.48; cutscene.elapsed += dt;
+                    if (cutscene.elapsed >= 3.8) { cutscene.elapsed = 0; cutscene.index++; if (cutscene.index >= cutscene.lines.length) finishCutscene(); else syncCutsceneCaption(); }
+                    return;
+                }
+
+                const m = getMission();
+                const viewW = window.innerWidth, viewH = window.innerHeight;
+
+                if (gameState === 'playing' || gameState === 'freeroam') {
+                    const inp = getMoveInput();
+                    if (guio.fireCd > 0) guio.fireCd -= dt;
+                    if (fireHeld) fireGuio();
+
+                    if (guio.inCar) updateCarPhysics(dt);
+                    else if (Math.hypot(inp.x, inp.y) > 0.12) {
+                        guio.angle = Math.atan2(inp.y, inp.x);
+                        const spd = (sprintHeld || keys['ShiftLeft'] || keys['ShiftRight']) ? guio.speed * 1.42 : guio.speed;
+                        const nx = Math.max(20, Math.min(WORLD_W - 20, guio.x + inp.x * spd * dt));
+                        const ny = Math.max(20, Math.min(WORLD_H - 20, guio.y + inp.y * spd * dt));
+                        if (!collidesBuilding(nx, ny, 13)) { guio.x = nx; guio.y = ny; } else { resolveSolidUnstuck(guio, 12); }
+                    }
+
+                    pickups.forEach(function (pk) {
+                        if (pk.active && Math.hypot(guio.x - pk.x, guio.y - pk.y) < 42) {
+                            pk.active = false; playTone(660, 0.1, 'triangle', 0.035);
+                            if (pk.type === 'armor') { guio.armor = 100; setSubtitle('SISTEMA', 'Giubbotto 100%!', 2.0); }
+                            else { cashTotal += 25000; setSubtitle('SISTEMA', 'Contanti +$25,000!', 2.0); }
+                            updateHud();
+                        }
+                    });
+
+                    if (freeRoamActive) {
+                        const distName = getDistrictAt(guio.x, guio.y);
+                        document.getElementById('district-tag').textContent = 'FREE ROAM • ' + distName;
+                        if (!freeRoamEvent) {
+                            freeRoamEventCd -= dt;
+                            if (freeRoamEventCd <= 0) spawnFreeRoamEvent();
+                            document.getElementById('objective-banner').textContent = 'FREE ROAM • Prossimo evento tra ' + Math.max(1, Math.ceil(freeRoamEventCd)) + 's';
+                        } else {
+                            const dEv = Math.hypot(guio.x - freeRoamEvent.x, guio.y - freeRoamEvent.y);
+                            if (dEv < 105) {
+                                freeRoamEvent.progress = Math.min(100, freeRoamEvent.progress + dt * 28);
+                                if (freeRoamEvent.progress >= 100) {
+                                    cashTotal += freeRoamEvent.reward;
+                                    updateHud();
+                                    playTone(740, 0.22, 'triangle', 0.04);
+                                    setSubtitle('SISTEMA', freeRoamEvent.title + ' completato! +$' + freeRoamEvent.reward.toLocaleString(), 3.8);
+                                    freeRoamEvent = null;
+                                    freeRoamEventCd = 6;
+                                }
+                            }
+                            document.getElementById('objective-banner').textContent = 'FREE ROAM • ' + freeRoamEvent.title + ' (' + Math.round(freeRoamEvent.progress) + '%)';
+                        }
+                        if (enemies.length < 3) {
+                            const fList = getAllowedFactionsForDistrict(distName, 5);
+                            spawnEnemy(guio.x + (Math.random() > 0.5 ? 240 : -240), guio.y + (Math.random() > 0.5 ? 180 : -180), fList[0], true);
+                        }
+                    } else if (missionPhase === 0) {
+                        const d = Math.hypot(guio.x - m.spots.primary.x, guio.y - m.spots.primary.y);
+                        document.getElementById('objective-banner').textContent = '1/3 ' + m.spots.primary.label + ' (' + Math.max(1, Math.round(d / 10)) + 'm)';
+                        if (d < m.spots.primary.radius + 46) triggerPhase1Cutscene();
+                    } else if (missionPhase === 1) {
+                        if (m.phase2Mode === 'vault') {
+                            const dVault = Math.hypot(guio.x - m.spots.secondary.x, guio.y - m.spots.secondary.y);
+                            if (dVault < Math.max(m.spots.secondary.radius + 26, 122)) {
+                                secondaryProgress = Math.min(100, secondaryProgress + dt * 36);
+                                if (secondaryProgress >= 100) triggerPhase2Cutscene();
+                            }
+                            document.getElementById('objective-banner').textContent = '2/3 ' + m.spots.secondary.label + ' (' + Math.round(secondaryProgress) + '%)';
+                        } else {
+                            document.getElementById('objective-banner').textContent = '2/3 Imboscata (' + phaseKills + '/' + (m.phase2TargetKills || 5) + ')';
+                            if (phaseKills >= (m.phase2TargetKills || 5) || enemies.length <= 1) triggerPhase2Cutscene();
+                        }
+                    } else if (missionPhase === 2) {
+                        const d = Math.hypot(guio.x - m.spots.extraction.x, guio.y - m.spots.extraction.y);
+                        document.getElementById('objective-banner').textContent = '3/3 ' + m.spots.extraction.label + ' (' + Math.max(1, Math.round(d / 10)) + 'm)';
+                        if (d < m.spots.extraction.radius + 46) triggerOutroCutscene();
+                    }
+
+                    if (!guio.inCar) {
+                        const offsets = [{ x: -34, y: -26 }, { x: -34, y: 26 }, { x: 34, y: -26 }];
+                        for (let i = 0; i < crew.length; i++) {
+                            const cr = crew[i];
+                            const tx = guio.x + offsets[i].x, ty = guio.y + offsets[i].y;
+                            if (Math.hypot(tx - cr.x, ty - cr.y) > 24) { const a = Math.atan2(ty - cr.y, tx - cr.x); cr.x += Math.cos(a) * 160 * dt; cr.y += Math.sin(a) * 160 * dt; }
+                            cr.fireCd -= dt;
+                            if (cr.fireCd <= 0 && enemies.length > 0) {
+                                const e = enemies[i % enemies.length];
+                                if (Math.hypot(e.x - cr.x, e.y - cr.y) < 430) {
+                                    const a = Math.atan2(e.y - cr.y, e.x - cr.x);
+                                    for (let s = 0; s < cr.spread; s++) { const sp = (s - (cr.spread - 1) / 2) * 0.14; bullets.push({ x: cr.x, y: cr.y, vx: Math.cos(a + sp) * 500, vy: Math.sin(a + sp) * 500, owner: 'crew', dmg: 18, life: 0.65 }); }
+                                    cr.fireCd = 0.92 + i * 0.12;
+                                }
+                            }
+                        }
+                        if (arthur.active) {
+                            const ax = guio.x + 34, ay = guio.y + 26;
+                            if (Math.hypot(ax - arthur.x, ay - arthur.y) > 24) { const angA = Math.atan2(ay - arthur.y, ax - arthur.x); arthur.x += Math.cos(angA) * 165 * dt; arthur.y += Math.sin(angA) * 165 * dt; }
+                            arthur.fireCd -= dt;
+                            if (arthur.fireCd <= 0 && enemies.length > 0) {
+                                const e = enemies[0];
+                                if (Math.hypot(e.x - arthur.x, e.y - arthur.y) < 450) { const angF = Math.atan2(e.y - arthur.y, e.x - arthur.x); bullets.push({ x: arthur.x, y: arthur.y, vx: Math.cos(angF) * 540, vy: Math.sin(angF) * 540, owner: 'crew', dmg: 26, life: 0.7 }); arthur.fireCd = 0.72; }
+                            }
+                        }
+                    }
+
+                    for (let i = enemies.length - 1; i >= 0; i--) {
+                        const e = enemies[i];
+                        const dist = Math.hypot(guio.x - e.x, guio.y - e.y);
+                        const ang = Math.atan2(guio.y - e.y, guio.x - e.x);
+                        e.angle = ang;
+                        if (dist > (e.isPatrolCar ? 175 : 145) && dist < 640) { const spd = e.isPatrolCar ? 128 : 88; e.x += Math.cos(ang) * spd * dt; e.y += Math.sin(ang) * spd * dt; }
+                        e.fireCd -= dt;
+                        if (dist < 440 && e.fireCd <= 0) { bullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * 345, vy: Math.sin(ang) * 345, owner: 'enemy', dmg: e.faction === 'SWAT' ? 10 : 7, life: 1.1 }); e.fireCd = e.faction === 'SWAT' ? 0.92 : 1.15; }
+                    }
+
+                    for (let i = bullets.length - 1; i >= 0; i--) {
+                        const b = bullets[i];
+                        b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+                        if (b.life <= 0) { bullets.splice(i, 1); continue; }
+                        if (b.owner === 'enemy') {
+                            if (Math.hypot(b.x - guio.x, b.y - guio.y) < 15) {
+                                const rawDmg = guio.inCar ? b.dmg * 0.35 : b.dmg;
+                                if (guio.armor > 0) guio.armor = Math.max(0, guio.armor - rawDmg); else guio.hp -= rawDmg;
+                                bullets.splice(i, 1); updateHud();
+                                if (guio.hp <= 0) { finishLoss('Guio è stato fermato.'); return; }
+                            }
+                        } else {
+                            for (let j = enemies.length - 1; j >= 0; j--) {
+                                const e = enemies[j];
+                                if (Math.hypot(b.x - e.x, b.y - e.y) < (e.isPatrolCar ? 24 : 16)) {
+                                    e.hp -= b.dmg; bullets.splice(i, 1);
+                                    if (e.hp <= 0) { enemies.splice(j, 1); if (missionPhase === 1) phaseKills++; if (freeRoamActive) { cashTotal += 5000; updateHud(); } }
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                updateNavArrow();
+                const lookFactor = guio.inCar ? 0.32 : 0.08;
+                camera2D.lookX += ((guio.inCar ? car.vx * lookFactor : 0) - camera2D.lookX) * Math.min(1, dt * 6);
+                camera2D.lookY += ((guio.inCar ? car.vy * lookFactor : 0) - camera2D.lookY) * Math.min(1, dt * 6);
+                camera2D.x = Math.max(0, Math.min(WORLD_W - viewW, guio.x + camera2D.lookX - viewW * 0.5));
+                camera2D.y = Math.max(0, Math.min(WORLD_H - viewH, guio.y + camera2D.lookY - viewH * 0.5));
+            }
+
+            function renderFrame() {
+                const flashRed = Math.sin(sirenPhase) > 0;
+                const m = getMission();
+
+                if (use3D && renderer && scene && camera3D) {
+                    sirenLights.forEach(function (mat) { mat.color.setHex(flashRed ? 0xe74c3c : 0x3498db); });
+                    beaconGroups.forEach(function (g) { g.rotation.y += 0.03; if (g.userData && g.userData.diamond) g.userData.diamond.position.y = 58 + Math.sin(sirenPhase * 0.9) * 5; });
+                    carMesh.position.set(car.x - WORLD_W / 2, 0, car.y - WORLD_H / 2); carMesh.rotation.y = -car.angle;
+                    guioMesh.visible = !guio.inCar; guioMesh.position.set(guio.x - WORLD_W / 2, 0, guio.y - WORLD_H / 2); guioMesh.rotation.y = -guio.angle + Math.PI / 2;
+                    arthurMesh.visible = arthur.active && !guio.inCar; arthurMesh.position.set(arthur.x - WORLD_W / 2, 0, arthur.y - WORLD_H / 2); arthurMesh.rotation.y = -guio.angle + Math.PI / 2;
+                    for (let i = 0; i < crew.length; i++) { crewMeshes[i].visible = !guio.inCar; crewMeshes[i].position.set(crew[i].x - WORLD_W / 2, 0, crew[i].y - WORLD_H / 2); crewMeshes[i].rotation.y = -guio.angle + Math.PI / 2; }
+                    syncEnemyMeshes();
+                    for (let i = 0; i < enemies.length; i++) { enemyMeshes[i].position.set(enemies[i].x - WORLD_W / 2, 0, enemies[i].y - WORLD_H / 2); enemyMeshes[i].rotation.y = -enemies[i].angle + (enemies[i].isPatrolCar ? 0 : Math.PI / 2); }
+                    syncBulletMeshes();
+                    for (let i = 0; i < bullets.length; i++) { bulletMeshes[i].position.set(bullets[i].x - WORLD_W / 2, 14, bullets[i].y - WORLD_H / 2); bulletMeshes[i].material.color.setHex(bullets[i].owner === 'enemy' ? 0xff7675 : 0xffeaa7); }
+
+                    if (cutscene.active) {
+                        const fx = cutscene.focusX - WORLD_W / 2, fz = cutscene.focusY - WORLD_H / 2;
+                        camera3D.position.lerp(new THREE.Vector3(fx + Math.cos(cutscene.orbitAngle) * cutscene.radius, cutscene.height, fz + Math.sin(cutscene.orbitAngle) * cutscene.radius), 0.14);
+                        camera3D.lookAt(fx, 18, fz);
+                    } else {
+                        const totalYaw = (guio.inCar ? car.angle : Math.PI * 1.5) + camYawOffset;
+                        const distCfg = [guio.inCar ? 135 : 98, guio.inCar ? 225 : 175, guio.inCar ? 320 : 275][camPreset];
+                        const heightCfg = [guio.inCar ? 64 : 52, guio.inCar ? 120 : 98, guio.inCar ? 245 : 220][camPreset] + camPitchOffset;
+                        const targetX = guio.x - WORLD_W / 2, targetZ = guio.y - WORLD_H / 2;
+                        camera3D.position.lerp(new THREE.Vector3(targetX - Math.cos(totalYaw) * distCfg, Math.max(26, heightCfg), targetZ - Math.sin(totalYaw) * distCfg), 0.22);
+                        camera3D.lookAt(targetX + Math.cos(totalYaw) * 28, guio.inCar ? 14 : 20, targetZ + Math.sin(totalYaw) * 28);
+                    }
+                    renderer.render(scene, camera3D);
+                } else {
+                    const w = window.innerWidth, h = window.innerHeight;
+                    fallbackCtx.fillStyle = '#18222c'; fallbackCtx.fillRect(0, 0, w, h);
+                    fallbackCtx.save(); fallbackCtx.translate(-camera2D.x, -camera2D.y);
+                    fallbackCtx.fillStyle = '#23272c'; roads.forEach(function (r) { fallbackCtx.fillRect(r.x, r.y, r.w, r.h); });
+                    buildings.forEach(function (b) { fallbackCtx.fillStyle = b.css; fallbackCtx.fillRect(b.x, b.y, b.w, b.h); });
+                    ['primary', 'secondary', 'extraction'].forEach(function (k, idx) {
+                        const sp = m.spots[k]; if (!sp) return;
+                        fallbackCtx.strokeStyle = idx === missionPhase ? '#f1c40f' : 'rgba(255,255,255,0.35)';
+                        fallbackCtx.lineWidth = idx === missionPhase ? 3 : 1.5;
+                        fallbackCtx.beginPath(); fallbackCtx.arc(sp.x, sp.y, sp.radius * 0.65, 0, Math.PI * 2); fallbackCtx.stroke();
+                    });
+                    if (freeRoamEvent) {
+                        fallbackCtx.strokeStyle = '#f39c12'; fallbackCtx.lineWidth = 3;
+                        fallbackCtx.beginPath(); fallbackCtx.arc(freeRoamEvent.x, freeRoamEvent.y, 56, 0, Math.PI * 2); fallbackCtx.stroke();
+                    }
+                    fallbackCtx.fillStyle = '#14171c'; fallbackCtx.fillRect(car.x - 24, car.y - 13, 48, 26);
+                    crew.forEach(function (cr) { fallbackCtx.fillStyle = cr.css; fallbackCtx.beginPath(); fallbackCtx.arc(cr.x, cr.y, 10, 0, Math.PI * 2); fallbackCtx.fill(); });
+                    if (arthur.active) { fallbackCtx.fillStyle = '#af7ac5'; fallbackCtx.beginPath(); fallbackCtx.arc(arthur.x, arthur.y, 11, 0, Math.PI * 2); fallbackCtx.fill(); }
+                    enemies.forEach(function (e) {
+                        fallbackCtx.fillStyle = e.faction === 'MAFIA CINESE' ? '#e74c3c' : (e.faction === 'MAFIA RUSSA' ? '#5dade2' : (e.faction === 'SWAT' ? '#c0392b' : '#3498db'));
+                        fallbackCtx.beginPath(); fallbackCtx.arc(e.x, e.y, 10, 0, Math.PI * 2); fallbackCtx.fill();
+                    });
+                    if (!guio.inCar) { fallbackCtx.fillStyle = '#ffffff'; fallbackCtx.beginPath(); fallbackCtx.arc(guio.x, guio.y, 11, 0, Math.PI * 2); fallbackCtx.fill(); }
+                    fallbackCtx.restore();
+                }
+
+                updateTagElement('guio', 'GUIO', 'guio', guio.x, guio.y, 34);
+                crew.forEach(function (cr, i) { updateTagElement('crew_' + i, cr.id, 'crew', cr.x, cr.y, 32); });
+                if (arthur.active) updateTagElement('arthur', 'ARTHUR', 'arthur', arthur.x, arthur.y, 34);
+                else if (tagPool.arthur) tagPool.arthur.style.display = 'none';
+                const npc = INVENTED_NPCS[m.npcKey] || INVENTED_NPCS.mara;
+                updateTagElement('npc', npc.name, 'npc', m.spots.primary.x, m.spots.primary.y, 56);
+                if (freeRoamEvent) updateTagElement('fr_ev', freeRoamEvent.title, 'event', freeRoamEvent.x, freeRoamEvent.y, 58);
+                else if (tagPool.fr_ev) tagPool.fr_ev.style.display = 'none';
+                updateTagElement('car', guio.inCar ? 'AUTO (PUGS)' : 'AUTO', 'car', car.x, car.y, 26);
+                updateTagElement('sp_p', m.spots.primary.label, m.spots.primary.cls, m.spots.primary.x, m.spots.primary.y, 44);
+                updateTagElement('sp_s', m.spots.secondary.label, m.spots.secondary.cls, m.spots.secondary.x, m.spots.secondary.y, 42);
+                updateTagElement('sp_e', m.spots.extraction.label, m.spots.extraction.cls, m.spots.extraction.x, m.spots.extraction.y, 40);
+                for (let i = 0; i < enemies.length; i++) {
+                    const e = enemies[i];
+                    const cls = e.faction === 'MAFIA CINESE' ? 'cinese' : (e.faction === 'MAFIA RUSSA' ? 'russa' : (e.faction === 'SWAT' ? 'swat' : 'police'));
+                    updateTagElement('en_' + i, e.faction, cls, e.x, e.y, 30);
+                }
+                clearExtraTags('en_', enemies.length);
+
+                drawRadar();
+                if (activeModal === 'map') drawWorldMap();
+            }
+
+            function drawRadar() {
+                const rw = radarCanvas.width, rh = radarCanvas.height, cx = rw / 2, cy = rh / 2, r = rw / 2 - 4, scale = 0.085;
+                radarCtx.clearRect(0, 0, rw, rh); radarCtx.save(); radarCtx.beginPath(); radarCtx.arc(cx, cy, r, 0, Math.PI * 2); radarCtx.clip();
+                radarCtx.fillStyle = '#141c24'; radarCtx.fillRect(0, 0, rw, rh);
+                radarCtx.fillStyle = '#3a424c'; roads.forEach(function (rd) { radarCtx.fillRect(cx + (rd.x - guio.x) * scale, cy + (rd.y - guio.y) * scale, rd.w * scale, rd.h * scale); });
+                const sp = getActiveSpot();
+                radarCtx.fillStyle = freeRoamActive ? '#f39c12' : (missionPhase === 2 ? '#2ecc71' : '#f1c40f'); radarCtx.fillRect(cx + (sp.x - guio.x) * scale - 4, cy + (sp.y - guio.y) * scale - 4, 8, 8);
+                enemies.forEach(function (e) { radarCtx.fillStyle = e.faction === 'MAFIA CINESE' ? '#e74c3c' : (e.faction === 'MAFIA RUSSA' ? '#5dade2' : '#3498db'); radarCtx.beginPath(); radarCtx.arc(cx + (e.x - guio.x) * scale, cy + (e.y - guio.y) * scale, 2.5, 0, Math.PI * 2); radarCtx.fill(); });
+                radarCtx.fillStyle = '#ffffff'; radarCtx.beginPath(); radarCtx.arc(cx, cy, 3.5, 0, Math.PI * 2); radarCtx.fill();
+                radarCtx.restore();
+            }
+
+            function getMapBox(w, h) {
+                const pad = 12, s = Math.min((w - pad * 2) / WORLD_W, (h - pad * 2) / WORLD_H) * mapView.zoom;
+                const mw = WORLD_W * s, mh = WORLD_H * s;
+                return { x: (w - mw) / 2 + mapView.panX, y: (h - mh) / 2 + mapView.panY, w: mw, h: mh };
+            }
+
+            function drawWorldMap() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const w = mapCanvas.clientWidth || 320, h = mapCanvas.clientHeight || 240;
+                if (mapCanvas.width !== Math.floor(w * dpr) || mapCanvas.height !== Math.floor(h * dpr)) { mapCanvas.width = Math.floor(w * dpr); mapCanvas.height = Math.floor(h * dpr); }
+                mapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                mapCtx.clearRect(0, 0, w, h); mapCtx.fillStyle = '#0c1218'; mapCtx.fillRect(0, 0, w, h);
+                const box = getMapBox(w, h);
+                mapCtx.fillStyle = '#1b2531'; mapCtx.fillRect(box.x, box.y, box.w, box.h);
+                mapCtx.strokeStyle = '#d4af37'; mapCtx.lineWidth = 1.5; mapCtx.strokeRect(box.x, box.y, box.w, box.h);
+                const m = getMission();
+                const toMx = function (wx) { return box.x + (wx / WORLD_W) * box.w; };
+                const toMy = function (wy) { return box.y + (wy / WORLD_H) * box.h; };
+                ['primary', 'secondary', 'extraction'].forEach(function (k) { const sp = m.spots[k]; if (!sp) return; mapCtx.fillStyle = k === 'extraction' ? '#2ecc71' : '#f1c40f'; mapCtx.beginPath(); mapCtx.arc(toMx(sp.x), toMy(sp.y), 5, 0, Math.PI * 2); mapCtx.fill(); });
+                if (freeRoamEvent) { mapCtx.fillStyle = '#f39c12'; mapCtx.beginPath(); mapCtx.arc(toMx(freeRoamEvent.x), toMy(freeRoamEvent.y), 6.5, 0, Math.PI * 2); mapCtx.fill(); }
+                mapCtx.fillStyle = '#ffffff'; mapCtx.beginPath(); mapCtx.arc(toMx(guio.x), toMy(guio.y), 5, 0, Math.PI * 2); mapCtx.fill();
+                if (customPin) { mapCtx.strokeStyle = '#9b59b6'; mapCtx.lineWidth = 2; mapCtx.beginPath(); mapCtx.arc(toMx(customPin.x), toMy(customPin.y), 7, 0, Math.PI * 2); mapCtx.stroke(); }
+            }
+
+            // Input bindings
+            threeContainer.addEventListener('touchstart', function (e) { if (cutscene.active || activeModal) return; const t = e.changedTouches[0]; if (t && !camDrag.active) { camDrag.active = true; camDrag.touchId = t.identifier; camDrag.lastX = t.clientX; camDrag.lastY = t.clientY; } }, { passive: true });
+            threeContainer.addEventListener('touchmove', function (e) { for (let i = 0; i < e.changedTouches.length; i++) { const t = e.changedTouches[i]; if (camDrag.active && t.identifier === camDrag.touchId) { camYawOffset += (t.clientX - camDrag.lastX) * 0.008; camPitchOffset = Math.max(-22, Math.min(85, camPitchOffset + (t.clientY - camDrag.lastY) * 0.28)); camDrag.lastX = t.clientX; camDrag.lastY = t.clientY; } } }, { passive: true });
+            function endCamDrag(e) { for (let i = 0; i < e.changedTouches.length; i++) { if (camDrag.active && e.changedTouches[i].identifier === camDrag.touchId) { camDrag.active = false; camDrag.touchId = null; } } }
+            threeContainer.addEventListener('touchend', endCamDrag, { passive: true }); threeContainer.addEventListener('touchcancel', endCamDrag, { passive: true });
+
+            mapCanvas.addEventListener('pointerdown', function (e) {
+                unlockAudio(); const rect = mapCanvas.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
+                if (pinMode) { const box = getMapBox(rect.width, rect.height); customPin = { x: Math.max(0, Math.min(WORLD_W, ((x - box.x) / box.w) * WORLD_W)), y: Math.max(0, Math.min(WORLD_H, ((y - box.y) / box.h) * WORLD_H)) }; drawWorldMap(); return; }
+                mapView.dragging = true; mapView.lastX = x; mapView.lastY = y;
+            });
+            mapCanvas.addEventListener('pointermove', function (e) { if (!mapView.dragging) return; const rect = mapCanvas.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top; mapView.panX += x - mapView.lastX; mapView.panY += y - mapView.lastY; mapView.lastX = x; mapView.lastY = y; drawWorldMap(); });
+            function stopMapDrag() { mapView.dragging = false; }
+            mapCanvas.addEventListener('pointerup', stopMapDrag); mapCanvas.addEventListener('pointercancel', stopMapDrag);
+
+            const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
+            function updateFootJoy(cx, cy) {
+                const rect = joyZone.getBoundingClientRect(), maxR = Math.max(18, rect.width * 0.36);
+                let dx = cx - (rect.left + rect.width / 2), dy = cy - (rect.top + rect.height / 2);
+                const d = Math.hypot(dx, dy); if (d > maxR && d > 0) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+                joy.dx = dx / maxR; joy.dy = dy / maxR; joyKnob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+            }
+            joyZone.addEventListener('touchstart', function (e) { unlockAudio(); const t = e.changedTouches[0]; if (t && !joy.active) { joy.active = true; joy.touchId = t.identifier; activeTouchPointers.add('t' + t.identifier); updateTouchPill(); updateFootJoy(t.clientX, t.clientY); } }, { passive: true });
+            joyZone.addEventListener('touchmove', function (e) { for (let i = 0; i < e.changedTouches.length; i++) { if (joy.active && e.changedTouches[i].identifier === joy.touchId) updateFootJoy(e.changedTouches[i].clientX, e.changedTouches[i].clientY); } }, { passive: true });
+            function endFootJoy(e) { for (let i = 0; i < e.changedTouches.length; i++) { if (joy.active && e.changedTouches[i].identifier === joy.touchId) { joy.active = false; joy.touchId = null; joy.dx = 0; joy.dy = 0; activeTouchPointers.delete('t' + e.changedTouches[i].identifier); updateTouchPill(); joyKnob.style.transform = 'translate(0px,0px)'; } } }
+            joyZone.addEventListener('touchend', endFootJoy, { passive: true }); joyZone.addEventListener('touchcancel', endFootJoy, { passive: true });
+
+            const sprintBtn = document.getElementById('btn-sprint');
+            sprintBtn.addEventListener('pointerdown', function () { sprintHeld = true; sprintBtn.classList.add('pressed'); });
+            window.addEventListener('pointerup', function () { sprintHeld = false; sprintBtn.classList.remove('pressed'); fireHeld = false; document.getElementById('btn-fire').classList.remove('pressed'); });
+
+            const fireBtn = document.getElementById('btn-fire');
+            fireBtn.addEventListener('pointerdown', function () { unlockAudio(); fireHeld = true; fireBtn.classList.add('pressed'); fireGuio(); });
+
+            const actionBtn = document.getElementById('btn-action');
+            actionBtn.addEventListener('click', function () { unlockAudio(); handleFootAction(); });
+
+            function bindHoldButton(el, onState) {
+                if (!el) return;
+                el.addEventListener('pointerdown', function (e) { unlockAudio(); activeTouchPointers.add(e.pointerId); el.classList.add('pressed'); onState(true); updateTouchPill(); });
+                function rel(e) { activeTouchPointers.delete(e.pointerId); el.classList.remove('pressed'); onState(false); updateTouchPill(); }
+                el.addEventListener('pointerup', rel); el.addEventListener('pointercancel', rel);
+            }
+
+            bindHoldButton(document.getElementById('btn-steer-left'), function (v) { driveInput.left = v; });
+            bindHoldButton(document.getElementById('btn-steer-right'), function (v) { driveInput.right = v; });
+            bindHoldButton(document.getElementById('btn-gas'), function (v) { driveInput.gas = v; });
+            bindHoldButton(document.getElementById('btn-brake'), function (v) { driveInput.brake = v; });
+            bindHoldButton(document.getElementById('btn-driveby-fire'), function (v) { fireHeld = v; if (v) fireGuio(); });
+            document.getElementById('btn-exit-car').addEventListener('click', function () { toggleCar(); });
+            document.getElementById('btn-steer-mode').addEventListener('click', function () { driveInput.useStick = !driveInput.useStick; syncControlDeck(); updateTouchPill(); });
+
+            const drivePad = document.getElementById('drive-stick-pad'), driveKnob = document.getElementById('drive-stick-knob');
+            function updateDriveStick(cx, cy) {
+                const rect = drivePad.getBoundingClientRect(), maxR = Math.max(18, rect.width * 0.36);
+                let dx = cx - (rect.left + rect.width / 2), dy = cy - (rect.top + rect.height / 2);
+                const d = Math.hypot(dx, dy); if (d > maxR && d > 0) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+                driveStick.dx = dx / maxR; driveStick.dy = dy / maxR; driveKnob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+            }
+            drivePad.addEventListener('touchstart', function (e) { unlockAudio(); const t = e.changedTouches[0]; if (t && !driveStick.active) { driveStick.active = true; driveStick.touchId = t.identifier; updateDriveStick(t.clientX, t.clientY); } }, { passive: true });
+            drivePad.addEventListener('touchmove', function (e) { for (let i = 0; i < e.changedTouches.length; i++) { if (driveStick.active && e.changedTouches[i].identifier === driveStick.touchId) updateDriveStick(e.changedTouches[i].clientX, e.changedTouches[i].clientY); } }, { passive: true });
+            function endDriveStick(e) { for (let i = 0; i < e.changedTouches.length; i++) { if (driveStick.active && e.changedTouches[i].identifier === driveStick.touchId) { driveStick.active = false; driveStick.touchId = null; driveStick.dx = 0; driveStick.dy = 0; driveKnob.style.transform = 'translate(0px,0px)'; } } }
+            drivePad.addEventListener('touchend', endDriveStick, { passive: true }); drivePad.addEventListener('touchcancel', endDriveStick, { passive: true });
+
+            radarCanvas.addEventListener('click', function () { openMap(); });
+
+            window.addEventListener('keydown', function (e) {
+                keys[e.code] = true;
+                if (cutscene.active && (e.code === 'Space' || e.code === 'Enter')) { window.GTA_PUGS_CUTSCENE_TAP(); return; }
+                if (e.code === 'KeyF' || e.code === 'KeyE') handleFootAction();
+                if (e.code === 'Space') { fireHeld = true; fireGuio(); }
+                if (e.code === 'KeyC') window.GTA_PUGS_CAM();
+                if (e.code === 'KeyM') activeModal === 'map' ? closeMap() : openMap();
+                if (e.code === 'KeyT') { showLabels = !showLabels; syncTagButtons(); }
+            });
+            window.addEventListener('keyup', function (e) { keys[e.code] = false; if (e.code === 'Space') fireHeld = false; });
+            window.addEventListener('blur', function () {
+                Object.keys(keys).forEach(function (k) { keys[k] = false; });
+                fireHeld = false; sprintHeld = false;
+                driveInput.left = false; driveInput.right = false; driveInput.gas = false; driveInput.brake = false;
+            });
+
+            function resize() {
+                try {
+                    const w = window.innerWidth, h = window.innerHeight;
+                    if (use3D && renderer && camera3D) { camera3D.aspect = w / h; camera3D.updateProjectionMatrix(); renderer.setSize(w, h); }
+                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    fallbackCanvas.width = Math.floor(w * dpr); fallbackCanvas.height = Math.floor(h * dpr); fallbackCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                } catch (_) {}
+            }
+            window.addEventListener('resize', resize);
+
+            function startLoop() {
+                let lastTime = performance.now();
+                function loop(now) {
+                    try { const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000)); lastTime = now; update(dt); renderFrame(); } catch (_) {}
+                    requestAnimationFrame(loop);
+                }
+                requestAnimationFrame(loop);
+            }
+
+            function boot() {
+                try {
+                    loadMissionWorld(0); resize(); updateTouchPill(); startLoop();
+                    const script = document.createElement('script');
+                    script.src = 'https://unpkg.com/three@0.160.0/build/three.min.js';
+                    script.async = true;
+                    let settled = false;
+                    const timer = setTimeout(function () { if (!settled) { settled = true; setStatusText('2D-SA • 36 Missioni + Free Roam'); } }, 2200);
+                    script.onload = function () { if (settled) return; settled = true; clearTimeout(timer); initThreeScene(); loadMissionWorld(currentMissionIndex); resize(); };
+                    script.onerror = function () { if (settled) return; settled = true; clearTimeout(timer); setStatusText('2D-SA • 36 Missioni + Free Roam'); };
+                    document.head.appendChild(script);
+                } catch (_) {}
+            }
+
+            boot();
+        })();
+    </script>
+</body>
+</html>
